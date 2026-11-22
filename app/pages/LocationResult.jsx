@@ -11,22 +11,43 @@ export default function LocationResult() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function fetchData() {
-      if (!query) return;
-      setLoading(true);
-      setError(false);
-      const result = await searchPropertyData(query);
-      if (result) {
-        setData(result);
-      } else {
-        setError(true);
+      const normalizedQuery = query?.trim();
+
+      if (!normalizedQuery || normalizedQuery.length < 3) {
+        setLoading(false);
+        setData(null);
+        setError('invalid-query');
+        return;
       }
-      setLoading(false);
+
+      setLoading(true);
+      setError(null);
+
+      try {
+        const result = await searchPropertyData(query, {
+          signal: controller.signal,
+        });
+        setData(result);
+        setError(result ? null : 'not-found');
+      } catch (requestError) {
+        if (requestError.name === 'AbortError') return;
+        console.error('Property search failed:', requestError);
+        setData(null);
+        setError('unavailable');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
+
     fetchData();
+
+    return () => controller.abort();
   }, [query]);
 
   // Loading State
@@ -41,14 +62,32 @@ export default function LocationResult() {
 
   // Not Found State
   if (error || !data) {
+    const errorContent = {
+      'invalid-query': {
+        title: 'Enter at least 3 characters',
+        message: 'Search using a street address, property ID, or owner name.',
+      },
+      unavailable: {
+        title: 'Property data is not available yet',
+        message: 'The backend database is offline. Please try again after it has been started.',
+      },
+      'not-found': {
+        title: 'No results found',
+        message: `We couldn't find any properties matching "${query}".`,
+      },
+    }[error] || {
+      title: 'No results found',
+      message: `We couldn't find any properties matching "${query}".`,
+    };
+
     return (
       <div className="w-full max-w-4xl mx-auto p-8 text-center">
         <button onClick={() => navigate('/')} className="mb-6 flex items-center text-gray-500 hover:text-blue-600">
           <ArrowLeft className="w-4 h-4 mr-2" /> Back to Search
         </button>
         <div className="bg-white p-12 rounded-2xl shadow-sm border border-gray-200">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">No results found</h2>
-          <p className="text-gray-500 mb-6">We couldn't find any properties matching "{query}".</p>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{errorContent.title}</h2>
+          <p className="text-gray-500 mb-6">{errorContent.message}</p>
           <button onClick={() => navigate('/')} className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
             Try Another Search
           </button>

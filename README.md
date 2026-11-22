@@ -25,13 +25,29 @@ npm install
 
 ### Development
 
-Start the development server with HMR:
+Copy the frontend environment file and start the frontend with HMR:
 
 ```bash
+cp .env.example .env.local
 npm run dev
 ```
 
 Your application will be available at `http://localhost:5173`.
+
+The frontend expects the property API at `VITE_API_BASE_URL`. To run the API
+locally, provide a PostgreSQL connection string and start the isolated backend:
+
+```bash
+npm install --prefix backend
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/landlordmapper \
+ALLOWED_ORIGINS=http://localhost:5173 \
+npm run dev --prefix backend
+```
+
+The API is available at `http://localhost:8080`:
+
+- `GET /health`
+- `GET /v1/properties/search?q=Congress`
 
 ## Building for Production
 
@@ -42,6 +58,54 @@ npm run build
 ```
 
 ## Deployment
+
+### Google Cloud backend
+
+The target Google Cloud resources are:
+
+- Project: `landlord-mapper-texas-triangle`
+- Cloud SQL instance: `landlord-mapper-etl`
+- Region: `us-central1`
+- Database: `landlordmapper`
+- Source: `gs://landlord-mapper-public-data/owners_data_total_supp.csv`
+
+The source CSV is mapped to `backend/sql/001_create_properties.sql`. All import
+columns are initially stored as text so `NA` and mixed-format source fields do
+not abort the import; the API normalizes the selected values.
+
+Starting the stopped Cloud SQL instance begins billable compute. After approving
+that cutover step, run these commands in Cloud Shell:
+
+```bash
+gcloud config set project landlord-mapper-texas-triangle
+gcloud sql instances patch landlord-mapper-etl --activation-policy=ALWAYS
+gcloud sql databases create landlordmapper --instance=landlord-mapper-etl
+```
+
+Apply `backend/sql/001_create_properties.sql` to the `landlordmapper` database
+using Cloud SQL Studio or `psql`, then import the public CSV:
+
+```bash
+gcloud sql import csv landlord-mapper-etl \
+  gs://landlord-mapper-public-data/owners_data_total_supp.csv \
+  --database=landlordmapper \
+  --table=properties \
+  --columns="$(tr -d '\n' < backend/sql/import_columns.txt)"
+```
+
+The source has a header row. Apply `backend/sql/002_finish_import.sql` after the
+import to remove that row and refresh query statistics.
+
+Cloud Run must receive these server-side settings:
+
+- `INSTANCE_CONNECTION_NAME=landlord-mapper-texas-triangle:us-central1:landlord-mapper-etl`
+- `DB_NAME=landlordmapper`
+- `DB_USER=landlordmapper-api`
+- `DB_PASSWORD` from Secret Manager
+- `ALLOWED_ORIGINS` set to the deployed frontend origin
+
+Never put database credentials in a `VITE_*` variable; Vite variables are
+included in browser assets.
 
 ### Docker Deployment
 
