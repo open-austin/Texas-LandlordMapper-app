@@ -65,8 +65,8 @@ export default function DataSources() {
         <h2 className="text-2xl font-bold text-gray-900 mb-6">Our Technology</h2>
         <div className="prose prose-blue max-w-none text-gray-600">
           <p>
-            Landlord Mapper aggregates data from multiple municipal and state-level feeds. 
-            We use <strong>Supabase</strong> for real-time data storage and retrieval, ensuring that our "Parcels" and "Owners" APIs serve the most up-to-date information available.
+            Landlord Mapper aggregates data from multiple municipal and state-level feeds.
+            Property records are stored in <strong>PostgreSQL on Google Cloud SQL</strong> and served through our API on Google Cloud Run.
           </p>
           <p className="mt-4">
             Data processing involves normalizing addresses (e.g., "St" to "Street") and cross-referencing mailing addresses to identify portfolio owners hiding behind separate LLCs.

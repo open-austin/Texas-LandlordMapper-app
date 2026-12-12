@@ -2,32 +2,57 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router';
 import { ArrowLeft, Home, Shield, AlertTriangle, FileText, Users, Loader2, Map } from 'lucide-react';
 import InfoRow from '../components/InfoRow';
-import { searchPropertyData } from '../services/landlordService';
+import { searchProperties } from '../services/landlordService';
 
 export default function LocationResult() {
   const [searchParams] = useSearchParams();
   const query = searchParams.get('q');
+  const mode = searchParams.get('mode') || 'all';
   const navigate = useNavigate();
 
-  const [data, setData] = useState(null);
+  const [results, setResults] = useState([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function fetchData() {
-      if (!query) return;
-      setLoading(true);
-      setError(false);
-      const result = await searchPropertyData(query);
-      if (result) {
-        setData(result);
-      } else {
-        setError(true);
+      const normalizedQuery = query?.trim();
+
+      if (!normalizedQuery || normalizedQuery.length < 3) {
+        setLoading(false);
+        setData(null);
+        setError('invalid-query');
+        return;
       }
-      setLoading(false);
+
+      setLoading(true);
+      setError(null);
+
+      try {
+        const matchedResults = await searchProperties(query, {
+          signal: controller.signal,
+          mode,
+        });
+        setResults(matchedResults || []);
+        setSelectedIndex(0);
+        setError(matchedResults?.length ? null : 'not-found');
+      } catch (requestError) {
+        if (requestError.name === 'AbortError') return;
+        console.error('Property search failed:', requestError);
+        setResults([]);
+        setError('unavailable');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
+
     fetchData();
-  }, [query]);
+
+    return () => controller.abort();
+  }, [query, mode]);
 
   // Loading State
   if (loading) {
@@ -39,16 +64,36 @@ export default function LocationResult() {
     );
   }
 
+  const data = results[selectedIndex];
+
   // Not Found State
-  if (error || !data) {
+  if (error || !results.length) {
+    const errorContent = {
+      'invalid-query': {
+        title: 'Enter at least 3 characters',
+        message: 'Search using a street address, property ID, or owner name.',
+      },
+      unavailable: {
+        title: 'Property data is not available yet',
+        message: 'The backend database is offline. Please try again after it has been started.',
+      },
+      'not-found': {
+        title: 'No results found',
+        message: `We couldn't find any properties matching "${query}".`,
+      },
+    }[error] || {
+      title: 'No results found',
+      message: `We couldn't find any properties matching "${query}".`,
+    };
+
     return (
       <div className="w-full max-w-4xl mx-auto p-8 text-center">
         <button onClick={() => navigate('/')} className="mb-6 flex items-center text-gray-500 hover:text-blue-600">
           <ArrowLeft className="w-4 h-4 mr-2" /> Back to Search
         </button>
         <div className="bg-white p-12 rounded-2xl shadow-sm border border-gray-200">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">No results found</h2>
-          <p className="text-gray-500 mb-6">We couldn't find any properties matching "{query}".</p>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{errorContent.title}</h2>
+          <p className="text-gray-500 mb-6">{errorContent.message}</p>
           <button onClick={() => navigate('/')} className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
             Try Another Search
           </button>
@@ -67,6 +112,39 @@ export default function LocationResult() {
         <ArrowLeft className="w-4 h-4 mr-2" /> Back to Search
       </button>
 
+      {import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE === 'fake' && (
+        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Synthetic development data. This result is not a real property, owner, or public record.
+        </div>
+      )}
+
+      {results.length > 1 && (
+        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+            {results.length} matching records
+          </h2>
+          <div className="grid gap-2 md:grid-cols-2">
+            {results.map((result, index) => (
+              <button
+                key={result.propertyId || result.address}
+                type="button"
+                onClick={() => setSelectedIndex(index)}
+                className={`rounded-lg border p-3 text-left transition ${
+                  index === selectedIndex
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 bg-white hover:border-blue-300'
+                }`}
+              >
+                <div className="font-semibold text-gray-900">{result.address}</div>
+                <div className="mt-1 text-sm text-gray-500">
+                  {result.propertyId} · {result.ownership.owner}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Top Bar */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div className="w-full md:w-auto">
@@ -84,23 +162,55 @@ export default function LocationResult() {
           </div>
         </div>
         
-        {/* Score */}
-        <div className="w-full md:w-auto bg-blue-50 border border-blue-100 rounded-xl p-4 flex items-center gap-4 min-w-[200px] justify-center md:justify-start">
-          <div className="relative w-16 h-16 flex items-center justify-center flex-shrink-0">
-            <svg className="w-full h-full transform -rotate-90">
-              <circle cx="32" cy="32" r="28" stroke="currentColor" strokeWidth="4" fill="none" className="text-blue-200" />
-              <circle cx="32" cy="32" r="28" stroke="currentColor" strokeWidth="4" fill="none" className="text-blue-600" strokeDasharray="175" strokeDashoffset={175 - (175 * data.viabilityScore) / 100} />
-            </svg>
-            <span className="absolute text-lg font-bold text-blue-700">{data.viabilityScore}</span>
+        {/* Undefined viability */}
+        <div className="relative w-full md:w-auto min-w-[200px] overflow-hidden rounded-xl border border-gray-200 bg-gray-100 p-4">
+          <div className="flex items-center gap-4 blur-[2px] opacity-40" aria-hidden="true">
+            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-full border-4 border-gray-400 text-lg font-bold">
+              75
+            </div>
+            <div>
+              <div className="text-sm font-semibold uppercase tracking-wide">Organizing Viability</div>
+              <div className="font-bold">Undefined score</div>
+            </div>
           </div>
-          <div>
-            <div className="text-sm text-blue-600 font-semibold uppercase tracking-wide">Organizing Viability</div>
-            <div className="text-lg font-bold text-gray-900">{data.viabilityLabel}</div>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 shadow-sm">
+              Not yet defined
+            </span>
           </div>
         </div>
       </div>
 
       <div className="flex flex-col gap-6">
+        {data.provenance && (
+          <div className="rounded-xl border border-gray-200 bg-white px-6 py-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Data source</h2>
+            <div className="mt-2 grid gap-2 text-sm text-gray-700 sm:grid-cols-3">
+              <div>
+                <span className="block text-xs text-gray-500">Source</span>
+                {data.provenance.source}
+              </div>
+              <div>
+                <span className="block text-xs text-gray-500">Freshness</span>
+                {data.provenance.freshness}
+              </div>
+              <div>
+                <span className="block text-xs text-gray-500">Original record</span>
+                {data.provenance.originalRecordUrl ? (
+                  <a
+                    href={data.provenance.originalRecordUrl}
+                    className="text-blue-600 underline"
+                    rel="noreferrer"
+                  >
+                    Open source record
+                  </a>
+                ) : (
+                  'Not available'
+                )}
+              </div>
+            </div>
+          </div>
+        )}
         
         {/* Ownership */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -110,6 +220,7 @@ export default function LocationResult() {
           </div>
           <div className="px-6 py-2">
             <InfoRow label="Property Owner">{data.ownership.owner}</InfoRow>
+            <InfoRow label="Owner/Legal Entity">{data.ownership.ownerEntity || data.ownership.owner}</InfoRow>
             <InfoRow label="Owner ID">{data.ownership.ownerNum}</InfoRow>
             <InfoRow label="Last Purchase">{data.ownership.recentPurchase}</InfoRow>
             <InfoRow label="Management">{data.ownership.management}</InfoRow>
@@ -167,12 +278,19 @@ export default function LocationResult() {
           </div>
           <div className="px-6 py-4 space-y-4">
              <div className="flex flex-col sm:flex-row gap-4">
-                <div className="flex-1 bg-blue-50 p-4 rounded-lg flex items-center justify-between">
+                <div className="relative flex-1 overflow-hidden rounded-lg bg-blue-50 p-4">
+                  <div className="flex items-center justify-between blur-[2px] opacity-40" aria-hidden="true">
                     <div>
                       <div className="text-2xl font-bold text-blue-700">{data.organizing.contacts}</div>
                       <div className="text-xs text-blue-600 font-semibold uppercase">Existing Leads</div>
                     </div>
                     <Users className="w-6 h-6 text-blue-300" />
+                  </div>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="rounded-md border border-blue-200 bg-white px-3 py-1.5 text-sm font-semibold text-blue-700 shadow-sm">
+                      CRM data: Not yet integrated
+                    </span>
+                  </div>
                 </div>
              </div>
           </div>

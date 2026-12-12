@@ -1,0 +1,29 @@
+schema_version = 1
+
+[project]
+name = "Texas-LandlordMapper-frontend"
+root = ".."
+
+[documents]
+readme = "README.md"
+instructions = "AGENTS.md"
+index = "TODO.md"
+active_spikes = "docs/active-spikes"
+scratch = "docs/scratch"
+archive = "docs/archive"
+
+[adoption]
+mode = "shared"
+upstream_url = "https://github.com/jcklpe/project-workflows.git"
+upstream_branch = "main"
+
+[workflows]
+run-project-spike = "docs/workflows/spikes.md"
+
+[coordination]
+mode = "local"
+repository = ""
+tooling = ""
+
+[validation]
+commands = ["npm run build"]

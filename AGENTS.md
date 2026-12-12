@@ -1,0 +1,40 @@
+# Agent Instructions
+
+This repository contains the Texas LandlordMapper React Router frontend and, for the current Google Cloud backend integration, a small Express API under `backend/`.
+
+## Workflow source
+
+Use the pinned [Project Workflows](project-workflows/README.md) collection at the exact parent gitlink revision. Read [docs/workflow.toml](docs/workflow.toml) and use [run-project-spike](project-workflows/run-project-spike/SKILL.md) for scoped implementation work.
+
+For GitHub coordination, use [coordinate-project-contribution](project-workflows/coordinate-project-contribution/SKILL.md). The repository's coordination mode is local until a separate forge route is selected. Do not create or change issues, pull requests, boards, or merge shared work without the user's explicit authorization.
+
+Preserve commit history. Prefer merges and targeted commits over squash, rebase, reset, or history rewriting. Never rewrite Tingting's `feature/google-cloud-backend` branch. Never push unless the user explicitly approves that push.
+
+## Frontend work
+
+- Keep the frontend independent from the backend data provider through `app/services/landlordService.js`.
+- `VITE_API_BASE_URL` selects the Google Cloud API. Missing API configuration must produce a clear setup or unavailable-state message, not a silent fallback.
+- Development fake data is for UI work only and must be visually distinguishable from live data. The fake-data mode must not affect production builds or send fake records through production search.
+- Search is property-oriented. It may match address, property ID, owner name, or legal/entity name, but its UI copy must not imply that each record is validated.
+- Multi-result search and year/group filters require backend support. Do not promise those controls until the API exposes bounded, real data.
+- Undefined viability must be visibly marked "Not yet defined." It must not present `75` as a meaningful score.
+- CRM-dependent values must be visibly marked "Not yet integrated." Do not present synthetic zero-lead values as real data.
+- Add source, freshness, owner/manager, and original-record context only when its data contract is known. Avoid unsupported certainty.
+
+## Validation
+
+Run the smallest relevant checks before and after changes:
+
+- `npm install` or `npm ci` when dependencies changed or were not installed.
+- `npm run build`
+- `npm test` if tests exist.
+- `npm run dev` for browser QA, after using fake data unless the user requested live backend verification.
+
+Review the full scoped diff, package-lock changes, and generated files. Do not commit credentials or `.env.local` values.
+
+## Documentation
+
+- `TODO.md` is the active-work index.
+- `docs/active-spikes/` holds paired conceptual and task records.
+- `docs/scratch/` holds provisional notes.
+- `docs/archive/` holds closed or superseded records.
