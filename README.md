@@ -45,7 +45,13 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Your application will be available at `http://localhost:5173`.
+For the synthetic-data first pass, use the dedicated script:
+
+```bash
+npm run dev:fake
+```
+
+Your application will be available at `http://landlordmapper.localhost:5173`.
 
 The frontend expects the property API at `VITE_API_BASE_URL`. To run the API
 locally, provide a PostgreSQL connection string and start the isolated backend:
@@ -53,7 +59,7 @@ locally, provide a PostgreSQL connection string and start the isolated backend:
 ```bash
 npm install --prefix backend
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/landlordmapper \
-ALLOWED_ORIGINS=http://localhost:5173 \
+ALLOWED_ORIGINS=http://landlordmapper.localhost:5173 \
 npm run dev --prefix backend
 ```
 
@@ -61,6 +67,23 @@ The API is available at `http://localhost:8080`:
 
 - `GET /health`
 - `GET /v1/properties/search?q=Congress`
+
+### Fake-data test values
+
+When `VITE_LANDLORD_MAPPER_DATA_MODE=fake` is enabled, use these clearly synthetic
+records:
+
+| Address | Property ID | Owner | Legal entity |
+| --- | --- | --- | --- |
+| 1200 Cypress Avenue | AUS-1001 | Cedar Grove Holdings | Cedar Grove Holdings LLC |
+| 2200 Oakwood Lane | AUS-1002 | Marigold Residential | Marigold Residential Properties LLC |
+| 640 East Riverside Drive | AUS-1003 | Riverside Pine Partners | Riverside Pine Partners LP |
+| 1705 South Congress Avenue | AUS-1004 | Congress Street Community Ventures | Congress Street Community Ventures LLC |
+| 3101 Manor Road | AUS-1005 | Manor Road Homes | Manor Road Homes LLC |
+| 900 West 12th Street | AUS-1006 | West Twelve Apartments | West Twelve Apartments LLC |
+
+Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`,
+owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`.
 
 ## Building for Production
 

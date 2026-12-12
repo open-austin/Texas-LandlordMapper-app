@@ -45,6 +45,18 @@ For fake-data development:
 - Make `VITE_LANDLORD_MAPPER_DATA_MODE=fake` an explicit opt-in.
 - Do not infer live API availability from fake fixture success.
 - Keep fixture records visibly synthetic.
+- Use `http://landlordmapper.localhost:5173` as the local preview name.
+
+Documented fake-data test values:
+
+| Address | Property ID | Owner | Legal entity |
+| --- | --- | --- | --- |
+| 1200 Cypress Avenue | AUS-1001 | Cedar Grove Holdings | Cedar Grove Holdings LLC |
+| 2200 Oakwood Lane | AUS-1002 | Marigold Residential | Marigold Residential Properties LLC |
+| 640 East Riverside Drive | AUS-1003 | Riverside Pine Partners | Riverside Pine Partners LP |
+| 1705 South Congress Avenue | AUS-1004 | Congress Street Community Ventures | Congress Street Community Ventures LLC |
+| 3101 Manor Road | AUS-1005 | Manor Road Homes | Manor Road Homes LLC |
+| 900 West 12th Street | AUS-1006 | West Twelve Apartments | West Twelve Apartments LLC |
 
 ## Provenance and uncertainty
 

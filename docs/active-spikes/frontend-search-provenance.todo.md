@@ -43,7 +43,7 @@ The UI currently has a single-address search experience and hardcoded/unsupporte
 
 ## Ready for Human QA
 
-- [ ] Start `VITE_LANDLORD_MAPPER_DATA_MODE=fake npm run dev` and verify the search modes, synthetic-data banner, multi-result cards, undefined viability treatment, CRM unavailable treatment, and mobile layout.
+- [ ] Start `VITE_LANDLORD_MAPPER_DATA_MODE=fake npm run dev` and open `http://landlordmapper.localhost:5173`; verify the search modes, fake names, synthetic-data banner, multi-result cards, undefined viability treatment, CRM unavailable treatment, and mobile layout.
 
 ## Done
 
@@ -56,3 +56,6 @@ The UI currently has a single-address search experience and hardcoded/unsupporte
 - [x] 2026-12-12: Added "Not yet defined" coverage for viability and "Not yet integrated" coverage for CRM data.
 - [x] 2026-12-12: Added a provenance block and separated legal/entity and owner fields in the result model.
 - [x] 2026-12-12: Verified `npm run build` with fake-data mode and all 11 backend tests.
+- [x] 2026-12-12: Replaced placeholder fixture names and IDs with documented Austin-style synthetic test records.
+- [x] 2026-12-12: Added `npm run dev:fake` and the `landlordmapper.localhost:5173` local preview name.
+- [x] 2026-12-12: Verified the fake-data build, `.localhost` hostname, and address/property-ID fixture routes.

@@ -8,12 +8,13 @@ Use this file as a short map; detailed work belongs in the relevant spike pair.
 
 ## Ready for Human QA
 
-- Open `http://127.0.0.1:5173` in fake-data mode and test search, synthetic records, undefined viability, and CRM unavailable states.
+- Open `http://landlordmapper.localhost:5173` in fake-data mode and test the documented names, synthetic records, undefined viability, and CRM unavailable states.
 
 ## Recently Completed
 
 - Merged the Google Cloud backend branch into `feature/frontend-search-filter-ui` without flattening history.
 - Added the pinned Project Workflows submodule and frontend routing documentation.
+- Added documented fake-data names and the pretty `landlordmapper.localhost:5173` preview URL.
 
 ## Later
 
