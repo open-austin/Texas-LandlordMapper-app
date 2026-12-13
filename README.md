@@ -77,6 +77,8 @@ records:
 | --- | --- | --- | --- |
 | 1200 Cypress Avenue | AUS-1001 | Cedar Grove Holdings | Cedar Grove Holdings LLC |
 | 2200 Oakwood Lane | AUS-1002 | Marigold Residential | Marigold Residential Properties LLC |
+| 2200 Oakwood Court | AUS-1007 | Pecan Grove Properties | Pecan Grove Properties LLC |
+| 2200 Oakwood Terrace | AUS-1008 | Oakwood Terrace Holdings | Oakwood Terrace Holdings LLC |
 | 640 East Riverside Drive | AUS-1003 | Riverside Pine Partners | Riverside Pine Partners LP |
 | 1705 South Congress Avenue | AUS-1004 | Congress Street Community Ventures | Congress Street Community Ventures LLC |
 | 3101 Manor Road | AUS-1005 | Manor Road Homes | Manor Road Homes LLC |

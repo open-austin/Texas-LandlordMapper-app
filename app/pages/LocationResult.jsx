@@ -11,7 +11,7 @@ export default function LocationResult() {
   const navigate = useNavigate();
 
   const [results, setResults] = useState([]);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -37,7 +37,28 @@ export default function LocationResult() {
           mode,
         });
         setResults(matchedResults || []);
-        setSelectedIndex(0);
+        const exactIndex =
+          matchedResults?.findIndex((result) =>
+            mode === 'property-id'
+              ? result.propertyId?.toLowerCase() === query.trim().toLowerCase()
+              : mode === 'address'
+                ? result.address?.toLowerCase() === query.trim().toLowerCase()
+                : mode === 'all'
+                  ? [
+                      result.propertyId,
+                      result.address,
+                      result.ownership.owner,
+                      result.ownership.ownerEntity,
+                    ].some((value) => value?.toLowerCase() === query.trim().toLowerCase())
+                  : false,
+          ) ?? -1;
+        setSelectedIndex(
+          matchedResults?.length === 1
+            ? 0
+            : exactIndex >= 0
+              ? exactIndex
+              : null,
+        );
         setError(matchedResults?.length ? null : 'not-found');
       } catch (requestError) {
         if (requestError.name === 'AbortError') return;
@@ -103,6 +124,56 @@ export default function LocationResult() {
   }
 
   // Success State
+  if (results.length > 1 && selectedIndex === null) {
+    return (
+      <div className="w-full max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
+        <button
+          onClick={() => navigate('/')}
+          className="mb-6 flex items-center text-gray-500 hover:text-blue-600 transition font-medium"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" /> Back to Search
+        </button>
+
+        {import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE === 'fake' && (
+          <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Synthetic development data. These are not real property records.
+          </div>
+        )}
+
+        <div className="mb-4">
+          <p className="text-sm font-semibold uppercase tracking-wide text-gray-500">Search results</p>
+          <h1 className="mt-1 text-2xl font-bold text-gray-900">
+            {results.length} potential matches
+          </h1>
+          <p className="mt-2 text-sm text-gray-600">
+            Choose the property that matches your query, "{query}".
+          </p>
+        </div>
+
+        <div className="grid gap-3">
+          {results.map((result, index) => (
+            <button
+              key={result.propertyId || result.address}
+              type="button"
+              onClick={() => setSelectedIndex(index)}
+              className="rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-400 hover:bg-blue-50"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="font-semibold text-gray-900">{result.address}</div>
+                  <div className="mt-1 text-sm text-gray-500">
+                    Property ID {result.propertyId} · Owner: {result.ownership.owner}
+                  </div>
+                </div>
+                <span className="whitespace-nowrap text-sm font-semibold text-blue-700">View property</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full max-w-4xl mx-auto p-4 sm:p-6 lg:p-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <button 

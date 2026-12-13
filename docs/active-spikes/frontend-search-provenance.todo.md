@@ -44,6 +44,7 @@ The UI currently has a single-address search experience and hardcoded/unsupporte
 ## Ready for Human QA
 
 - [ ] Start `VITE_LANDLORD_MAPPER_DATA_MODE=fake npm run dev` and open `http://landlordmapper.localhost:5173`; verify the search modes, fake names, synthetic-data banner, multi-result cards, undefined viability treatment, CRM unavailable treatment, and mobile layout.
+- [ ] Enter `2200` and verify that Oakwood Lane, Oakwood Court, and Oakwood Terrace appear as separate potential matches before selecting one.
 
 ## Done
 
@@ -59,3 +60,4 @@ The UI currently has a single-address search experience and hardcoded/unsupporte
 - [x] 2026-12-12: Replaced placeholder fixture names and IDs with documented Austin-style synthetic test records.
 - [x] 2026-12-12: Added `npm run dev:fake` and the `landlordmapper.localhost:5173` local preview name.
 - [x] 2026-12-12: Verified the fake-data build, `.localhost` hostname, and address/property-ID fixture routes.
+- [x] 2026-12-12: Changed partial address searches to show a potential-match list before opening a property. Verified `2200` returns three synthetic Oakwood candidates.

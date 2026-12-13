@@ -8,7 +8,7 @@ Use this file as a short map; detailed work belongs in the relevant spike pair.
 
 ## Ready for Human QA
 
-- Open `http://landlordmapper.localhost:5173` in fake-data mode and test the documented names, synthetic records, undefined viability, and CRM unavailable states.
+- Open `http://landlordmapper.localhost:5173` in fake-data mode and test the documented names. Enter `2200` and verify that it shows Lane, Court, and Terrace candidates before a property detail view.
 
 ## Recently Completed
 
