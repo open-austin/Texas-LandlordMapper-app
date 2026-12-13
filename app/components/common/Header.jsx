@@ -5,7 +5,7 @@ import TexasPinIcon from './TexasPinIcon';
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const navItems = ['About', 'Data Sources', 'Contact'];
+  const navItems = ['About', 'Data Sources'];
 
   return (
     <header className="bg-white shadow-sm sticky top-0 z-50 border-b border-gray-100">

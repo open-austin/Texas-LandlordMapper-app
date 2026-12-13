@@ -7,8 +7,6 @@ export default [
   // The "/results" path loads the Result component
   route("results", "pages/LocationResult.jsx"),
 
-  route("contact", "pages/Contact.jsx"),
-
   route("data-sources", "pages/DataSources.jsx"),
 
   // Existing route for About Us

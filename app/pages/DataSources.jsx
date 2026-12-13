@@ -52,8 +52,13 @@ export default function DataSources() {
           <p className="text-gray-600 mb-4">
             Unit counts and landlord groups are derived heuristics, and ownership filings can lag or change. Always verify against original county and Comptroller records before acting.
           </p>
-          <a href="/contact" className="inline-flex items-center text-blue-600 hover:underline font-medium">
-            Report an error <ExternalLink className="w-4 h-4 ml-1" />
+          <a
+            href="https://github.com/open-austin/Texas-LandlordMapper-frontend/issues"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center text-blue-600 hover:underline font-medium"
+          >
+            Report an error on GitHub <ExternalLink className="w-4 h-4 ml-1" />
           </a>
         </div>
       </div>
