@@ -19,24 +19,24 @@ The integration target is Tingting's Google Cloud backend branch. Its merge is p
 
 - Property overview remains the primary view.
 - Search starts with address, property ID, owner name, and legal/entity name.
-- Building-year and group-size controls wait until the API can return bounded multi-property results and the team agrees on grouping semantics.
-- Other properties controlled by the same landlord or group depend on a backend group-membership contract.
+- Building-year and group-size filter controls wait until the team agrees on grouping semantics and filter UX.
+- Other properties controlled by the same landlord or group are queried via `GET /v1/properties/group/:groupId` using `group_assign`, with an explicit caveat that derived clusters may omit or over-group records.
 - The `75` viability score is not meaningful and must display "Not yet defined."
-- CRM-derived content is not integrated and must display "Not yet integrated."
+- Unintegrated feeds (code complaints, inspections, evictions, lawsuits, rent increases, and CRM leads) must display "Not yet integrated" rather than claiming zero or unavailable findings.
 - Fake development data is only for local UI iteration. It must not appear in production configuration.
 
 ## Search model
 
-The current backend search endpoint is a text query and can search address, parcel/property ID, owner names, scraped owner names, and corporate business names. It returns at most one property. This supports a first UI pass, but it is not yet a search-results experience.
+Search is one query across address, parcel/property ID, owner names (including scraped names), and legal-entity names. The UI does not ask the user to choose a field. Queries are tokenized so multi-word and cross-field searches (such as street number + owner name) match and rank together, using exact ID/address/entity/owner matches first, then prefix, multi-token cross-field matches, and PostgreSQL `pg_trgm` `word_similarity` (`<%`) for typos. The API supports `limit` (default 25, max 50) and `offset` pagination (`{ data, pagination: { limit, offset, hasMore } }`) and identifies the field or fields that produced each match.
 
-A real implementation should expose separate modes or labels for address, property ID, and owner/entity text rather than treating every query as an undifferentiated string.
+PostgreSQL is the initial search implementation because it is already the authoritative data store and the schema provisions `pg_trgm` and `group_assign` indexes. Elasticsearch (or a local-first static snapshot with SQLite FTS5 / DuckDB) remain concrete alternatives to discuss with the team if measured relevance, latency, or hosting costs warrant switching. Search ranking is explicit and should be evaluated against real examples rather than treated as inherently "intelligent."
 
 For the initial UI:
 
 1. Enter and submit a query.
 2. Show loading feedback.
-3. Resolve to either a matching result, no-result state, or unavailable-backend state.
-4. Open a property-oriented detail view.
+3. Show all returned candidates in relevance order, including their best-match field.
+4. Open a property-oriented detail view after the user selects a candidate.
 5. Preserve the original query and allow return-to-search.
 
 For fake-data development:
@@ -46,6 +46,8 @@ For fake-data development:
 - Do not infer live API availability from fake fixture success.
 - Keep fixture records visibly synthetic.
 - Use `http://landlordmapper.localhost:5173` as the local preview name.
+- Search all fixture fields and rank them using the same exact/prefix/substring
+  priorities as the live API.
 
 Documented fake-data test values:
 

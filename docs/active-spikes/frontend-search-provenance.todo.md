@@ -22,29 +22,30 @@ The UI currently has a single-address search experience and hardcoded/unsupporte
 
 ## Current State Overview
 
-- Backend integration merge stopped before a merge commit; repository history is currently preserved in merge state.
-- Pinned workflow setup is in progress.
-- Existing frontend and branch builds have not yet been verified in this workstream.
+- Tingting's `origin/feature/google-cloud-backend` history is preserved via merge commit on `feature/frontend-search-filter-ui`.
+- Cross-field, multi-token ranked search with `limit`/`offset` pagination, landlord-group portfolio lookup (`/v1/properties/group/:groupId`), and Trial Report UI updates (provenance/verification links, separated ownership/agent/ID roles, unit caveats, and unintegrated feed callouts) are implemented and unit-tested with mocked DB and fixture data.
+- Live PostgreSQL execution (`001_create_properties.sql` against real Cloud SQL or local Docker Postgres) and human browser QA remain pending.
 
 ## To Do
 
-- [ ] Add an explicit fake-data development mode that is opt-in and visible in the running UI.
-- [ ] Route fake, unavailable, loading, no-result, and live API states through `landlordService.js`.
-- [ ] Build an advanced first-pass search control for address, property ID, owner name, and legal/entity name.
-- [ ] Add a multi-result or clearly staged single-result experience without claiming unsupported backend pagination.
-- [ ] Replace the meaningful viability presentation with an explicitly unavailable "Not yet defined" state.
-- [ ] Replace the CRM "0 leads" presentation with "Not yet integrated."
-- [ ] Add source/freshness/original-record fields only when the data contract supplies them.
-- [ ] Clarify property owner, legal entity, management company, and owner/group identifier separately.
-- [ ] Extend the backend API and repository for bounded multi-result search before adding year and group-size filtering.
-- [ ] Check whether Elasticsearch or a different search engine is needed after evaluating PostgreSQL trigram indexes and actual result-size requirements.
-- [ ] Build and test desktop/mobile states.
+- [x] Add an explicit fake-data development mode that is opt-in and visible in the running UI.
+- [x] Route fake, unavailable, loading, no-result, and live API states through `landlordService.js`.
+- [x] Replace the field selector with one query across address, property ID, owner name, and legal/entity name.
+- [x] Return bounded, relevance-ranked multi-result candidates with pagination from the PostgreSQL API.
+- [x] Label each result with its strongest matching field(s) and show candidates before opening a property.
+- [x] Replace the meaningful viability presentation with an explicitly unavailable "Not yet defined" state.
+- [x] Replace the CRM "0 leads" presentation with "Not yet integrated."
+- [x] Add source/freshness/original-record fields (TCAD & Texas Comptroller links) driven by the data contract.
+- [x] Clarify recorded owner, scraped owner, legal entity, listed/registered agent, property ID, and landlord group ID separately, and surface other properties sharing `group_assign`.
+- [ ] Apply the updated database setup SQL (including `properties_situs_pid_trgm_idx` and `properties_group_assign_idx`) to the live database and verify the SQL against real PostgreSQL.
+- [ ] Evaluate PostgreSQL relevance and latency against real searches, and present alternative architectures (Elasticsearch, local-first snapshot) at the next team meeting.
+- [ ] Build and test desktop/mobile states in browser QA.
 - [ ] Prepare a reviewable branch and PR handoff only after explicit publication authorization.
 
 ## Ready for Human QA
 
-- [ ] Start `VITE_LANDLORD_MAPPER_DATA_MODE=fake npm run dev` and open `http://landlordmapper.localhost:5173`; verify the search modes, fake names, synthetic-data banner, multi-result cards, undefined viability treatment, CRM unavailable treatment, and mobile layout.
-- [ ] Enter `2200` and verify that Oakwood Lane, Oakwood Court, and Oakwood Terrace appear as separate potential matches before selecting one.
+- [ ] Start `npm run dev:fake` and open `http://landlordmapper.localhost:5173`; verify cross-field queries (`2200`, `2200 Marigold`, `1705 Congress`, `Congres`), synthetic-data banner, multi-result cards, undefined viability treatment, ownership separation, unit caveats, unintegrated feeds, and mobile layout (`390px`).
+- [ ] Open `2200 Oakwood Lane` and verify that "Other Properties in This Landlord Group" (`GROUP-200`) surfaces `2200 Oakwood Terrace` and `640 East Riverside Drive` and lets you navigate between them.
 
 ## Done
 
@@ -52,12 +53,8 @@ The UI currently has a single-address search experience and hardcoded/unsupporte
 - [x] 2026-12-12: Created `feature/frontend-search-filter-ui`.
 - [x] 2026-12-12: Merged `origin/feature/google-cloud-backend` into the feature branch without a merge commit, preserving original commit history.
 - [x] 2026-12-12: Added an opt-in fake fixture provider behind `VITE_LANDLORD_MAPPER_DATA_MODE=fake`.
-- [x] 2026-12-12: Added search mode controls for address, property ID, owner, legal entity, and all fields.
 - [x] 2026-12-12: Added fake multi-result selection and visible synthetic-data labeling.
-- [x] 2026-12-12: Added "Not yet defined" coverage for viability and "Not yet integrated" coverage for CRM data.
-- [x] 2026-12-12: Added a provenance block and separated legal/entity and owner fields in the result model.
-- [x] 2026-12-12: Verified `npm run build` with fake-data mode and all 11 backend tests.
-- [x] 2026-12-12: Replaced placeholder fixture names and IDs with documented Austin-style synthetic test records.
-- [x] 2026-12-12: Added `npm run dev:fake` and the `landlordmapper.localhost:5173` local preview name.
-- [x] 2026-12-12: Verified the fake-data build, `.localhost` hostname, and address/property-ID fixture routes.
-- [x] 2026-12-12: Changed partial address searches to show a potential-match list before opening a property. Verified `2200` returns three synthetic Oakwood candidates.
+- [x] 2026-12-12: Added "Not yet defined" coverage for viability and "Not yet integrated" coverage for CRM and unintegrated risk/condition feeds.
+- [x] 2026-12-12: Added provenance/verification links (TCAD & TX Comptroller), separated ownership/agent/ID fields, unit-count caveats, and landlord-group portfolio lookup (`GET /v1/properties/group/:groupId`).
+- [x] 2026-12-12: Implemented multi-token cross-field search with `pg_trgm` `word_similarity` (`<%`) and `limit`/`offset` pagination in backend SQL and fake fixtures.
+- [x] 2026-12-13: Added `(i)` info popovers, left-aligned 2-column `InfoRow` layout, sticky ToC sidebar, search-from-results bar, first-pass filter/sort controls, Texas LandlordMapper pin icon, and GATO/Open Austin copy updates in `AboutUs.jsx` and `DataSources.jsx`.
