@@ -27,28 +27,69 @@ function formatDate(value) {
   return normalized;
 }
 
+function buildAppraisalUrl(propertyId, county, situsYear) {
+  if (!propertyId) return null;
+  if (county && !county.toLowerCase().includes('travis')) return null;
+  const year = situsYear || String(new Date().getFullYear());
+  return `https://travis.prodigycad.com/property-detail/${encodeURIComponent(propertyId)}/${encodeURIComponent(year)}`;
+}
+
+function buildComptrollerUrl(comptrollerTtn) {
+  if (!comptrollerTtn) return null;
+  return `https://comptroller.texas.gov/taxes/franchise/account-status/search/${encodeURIComponent(comptrollerTtn)}`;
+}
+
+function buildFreshnessLabel(situsYear, ownerActiveYear) {
+  const parts = [];
+  if (situsYear) parts.push(`Appraisal roll ${situsYear}`);
+  if (ownerActiveYear) parts.push(`Owner filing ${ownerActiveYear}`);
+  return parts.length ? parts.join(' · ') : 'Update date not currently exposed';
+}
+
 export function mapProperty(data) {
-  const ownerName =
-    present(data.owner_name_scraped) ||
-    present(data.corp_business_name) ||
-    present(data.owner_name) ||
-    'Unknown Owner';
+  const recordedOwner = present(data.owner_name);
+  const scrapedOwner = present(data.owner_name_scraped);
+  const legalEntity = present(data.corp_business_name);
+  const ownerName = scrapedOwner || legalEntity || recordedOwner || 'Unknown Owner';
+
+  const propertyId = present(data.situs_pid);
+  const groupId = present(data.group_assign);
+  const county = present(data.county);
+  const situsYear = present(data.situs_year);
+  const ownerActiveYear = present(data.owner_active_year);
+  const comptrollerTtn = present(data.corp_ttn);
+
+  const appraisalRecordUrl = buildAppraisalUrl(propertyId, county, situsYear);
+  const comptrollerRecordUrl = buildComptrollerUrl(comptrollerTtn);
 
   const totalArea = present(data.totalsqftlivingarea);
   const financialized = present(data.is_financialized);
 
   return {
     address: display(data.situs_address, 'Address Unknown'),
-    propertyId: present(data.situs_pid) || 'N/A',
+    propertyId: propertyId || 'N/A',
+    groupId,
+    searchMatch: present(data.search_match),
     viabilityScore: 75,
     viabilityLabel: 'Calculated from Data',
 
     ownership: {
       owner: ownerName,
-      ownerEntity: present(data.corp_business_name) || ownerName,
-      ownerNum: present(data.situs_pid) || display(data.group_assign),
+      recordedOwner: recordedOwner || 'Not listed on appraisal roll',
+      scrapedOwner,
+      legalEntity,
+      ownerEntity: legalEntity || ownerName,
+      ownerNum: propertyId || display(groupId),
+      groupId,
       recentPurchase: formatDate(data.recent_purchase_date),
-      management: display(data.agent_name, 'Not Listed'),
+      management: display(data.agent_name, 'Not listed'),
+      listedAgent: present(data.agent_name),
+      registeredAgent: present(data.corp_registered_agent_name),
+      sosStatus: present(data.corp_sos_registration_status),
+      sosFileNumber: present(data.corp_tx_sos_file_num),
+      comptrollerTtn,
+      isMomAndPop: present(data.is_mom_and_pop),
+      isOutOfState: present(data.is_owner_out_of_state),
       financials:
         financialized === null
           ? 'Data Unavailable'
@@ -69,7 +110,7 @@ export function mapProperty(data) {
       yearBuilt: display(data.year_built),
       totalArea: totalArea ? `${totalArea} sqft` : 'N/A',
       zoning: display(data.state_code, 'Residential'),
-      taxCode: 'N/A',
+      taxCode: present(data.state_code) || 'N/A',
       codeComplaints: 'Data Unavailable',
       inspectionResults: 'Data Unavailable',
     },
@@ -84,9 +125,16 @@ export function mapProperty(data) {
       affinities: 'None listed',
     },
     provenance: {
-      source: 'PostgreSQL / Google Cloud SQL',
-      freshness: 'Update date not currently exposed',
-      originalRecordUrl: null,
+      source: county
+        ? `${county} appraisal & Texas Comptroller records (Cloud SQL)`
+        : 'PostgreSQL / Google Cloud SQL',
+      county,
+      situsYear,
+      ownerActiveYear,
+      freshness: buildFreshnessLabel(situsYear, ownerActiveYear),
+      appraisalRecordUrl,
+      comptrollerRecordUrl,
+      originalRecordUrl: appraisalRecordUrl || comptrollerRecordUrl || null,
     },
   };
 }

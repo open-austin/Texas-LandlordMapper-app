@@ -66,7 +66,10 @@ npm run dev --prefix backend
 The API is available at `http://localhost:8080`:
 
 - `GET /health`
-- `GET /v1/properties/search?q=Congress`
+- `GET /v1/properties/search?q=Congress&limit=25&offset=0`
+- `GET /v1/properties/group/:groupId?limit=25&offset=0`
+
+Property search checks address, property ID, owner names (including scraped names), and legal-entity names together across multi-token queries. Results are ranked with exact IDs and addresses first, then prefix, cross-field token matches, and PostgreSQL `pg_trgm` word similarity for typos. Search and group endpoints return paginated candidates (`limit` up to 50, `offset`, `hasMore`), and each search result includes the field or fields that produced its strongest match. The database setup SQL creates the required `pg_trgm` and `group_assign` indexes.
 
 ### Fake-data test values
 
@@ -86,6 +89,8 @@ records:
 
 Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`,
 owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`.
+Search automatically checks all four kinds of values; there is no field selector.
+The query `2200` returns the three Oakwood fixture candidates.
 
 ## Building for Production
 

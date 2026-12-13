@@ -81,3 +81,6 @@ CREATE INDEX IF NOT EXISTS properties_owner_name_scraped_trgm_idx
 CREATE INDEX IF NOT EXISTS properties_corp_business_name_trgm_idx
   ON properties USING gin (corp_business_name gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS properties_situs_pid_idx ON properties (situs_pid);
+CREATE INDEX IF NOT EXISTS properties_situs_pid_trgm_idx
+  ON properties USING gin (situs_pid gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS properties_group_assign_idx ON properties (group_assign);

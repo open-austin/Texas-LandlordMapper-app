@@ -1,6 +1,28 @@
 import cors from 'cors';
 import express from 'express';
 
+function formatPaginatedResponse(result) {
+  if (Array.isArray(result)) {
+    return {
+      data: result,
+      pagination: {
+        limit: result.length || 25,
+        offset: 0,
+        hasMore: false,
+      },
+    };
+  }
+
+  return {
+    data: result?.items || [],
+    pagination: result?.pagination || {
+      limit: 25,
+      offset: 0,
+      hasMore: false,
+    },
+  };
+}
+
 export function createApp({ repository, allowedOrigins }) {
   const app = express();
 
@@ -28,11 +50,35 @@ export function createApp({ repository, allowedOrigins }) {
       });
     }
 
+    const limit = request.query.limit;
+    const offset = request.query.offset;
+
     try {
-      const data = await repository.search(query);
-      return response.json({ data });
+      const result = await repository.search(query, { limit, offset });
+      return response.json(formatPaginatedResponse(result));
     } catch (error) {
       console.error('Property search failed:', error);
+      return response.status(500).json({ error: 'Internal server error.' });
+    }
+  });
+
+  app.get('/v1/properties/group/:groupId', async (request, response) => {
+    const groupId = typeof request.params.groupId === 'string' ? request.params.groupId.trim() : '';
+
+    if (!groupId || groupId.length > 100) {
+      return response.status(400).json({
+        error: 'Group ID must be between 1 and 100 characters.',
+      });
+    }
+
+    const limit = request.query.limit;
+    const offset = request.query.offset;
+
+    try {
+      const result = await repository.findByGroup(groupId, { limit, offset });
+      return response.json(formatPaginatedResponse(result));
+    } catch (error) {
+      console.error('Group property lookup failed:', error);
       return response.status(500).json({ error: 'Internal server error.' });
     }
   });

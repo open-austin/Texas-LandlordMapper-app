@@ -43,6 +43,37 @@ test('treats CSV NA values as unavailable', () => {
   });
   assert.equal(result.conditions.yearBuilt, 'N/A');
   assert.equal(result.ownership.ownerNum, '7');
+  assert.equal(result.ownership.groupId, '7');
   assert.equal(result.ownership.financials, 'Data Unavailable');
   assert.equal(result.socioEconomic.hhiRank, 'N/A');
+});
+
+test('builds Travis County appraisal and Texas Comptroller record links when identifiers exist', () => {
+  const result = mapProperty({
+    situs_address: '100 Congress Ave',
+    situs_pid: '193456',
+    situs_year: '2025',
+    county: 'Travis',
+    owner_name: 'Congress Owner LLC',
+    owner_name_scraped: 'Jane Doe',
+    owner_active_year: '2025',
+    corp_business_name: 'Congress Owner LLC',
+    corp_ttn: '32012345678',
+    corp_registered_agent_name: 'Registered Agent Inc',
+    corp_sos_registration_status: 'In existence',
+  });
+
+  assert.equal(
+    result.provenance.appraisalRecordUrl,
+    'https://travis.prodigycad.com/property-detail/193456/2025',
+  );
+  assert.equal(
+    result.provenance.comptrollerRecordUrl,
+    'https://comptroller.texas.gov/taxes/franchise/account-status/search/32012345678',
+  );
+  assert.equal(result.provenance.freshness, 'Appraisal roll 2025 · Owner filing 2025');
+  assert.equal(result.ownership.recordedOwner, 'Congress Owner LLC');
+  assert.equal(result.ownership.scrapedOwner, 'Jane Doe');
+  assert.equal(result.ownership.registeredAgent, 'Registered Agent Inc');
+  assert.equal(result.ownership.sosStatus, 'In existence');
 });
