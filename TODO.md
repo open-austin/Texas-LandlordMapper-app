@@ -20,5 +20,5 @@ Use this file as a short map; detailed work belongs in the relevant spike pair.
 
 ## Later
 
-- Verify PostgreSQL search SQL against a live or Dockerized PostgreSQL instance with imported CSV data, and confirm server-side filter parameters and search architecture (Postgres vs. Elasticsearch vs. local-first snapshot) with the team.
-- Review separate structural cleanup branch (`feature/remove-contact-page`) via its own GitHub issue and PR.
+- Verify PostgreSQL search SQL in sibling `Texas-LandlordMapper-backend` against a live or Dockerized PostgreSQL instance with imported CSV data, and confirm server-side filter parameters and search architecture (Postgres vs. Elasticsearch vs. local-first snapshot) with the team.
+- Review stacked structural proposals (`feature/remove-contact-page`, `feature/structural-decoupling`) and provision the cross-repo Open Austin GitHub Project once authorized.

@@ -1,6 +1,6 @@
 # Agent Instructions
 
-This repository contains the Texas LandlordMapper React Router frontend and, for the current Google Cloud backend integration, a small Express API under `backend/`.
+This repository contains the Texas LandlordMapper React Router frontend. The Express API and PostgreSQL schema live in the sibling `Texas-LandlordMapper-backend` repository (`backend/` is excised on this structural proposal branch).
 
 ## Workflow source
 

@@ -1,0 +1,21 @@
+{
+  "files": {
+    ".github/ISSUE_TEMPLATE/contribution.md": {
+      "revision": "e31ac82d54ed5e79d4a125975c2cbe8b34207630",
+      "source": "setup-project-workflows/assets/templates/github/ISSUE_TEMPLATE/contribution.md.template"
+    },
+    ".github/PULL_REQUEST_TEMPLATE.md": {
+      "revision": "e31ac82d54ed5e79d4a125975c2cbe8b34207630",
+      "source": "setup-project-workflows/assets/templates/github/PULL_REQUEST_TEMPLATE.md.template"
+    },
+    ".github/project-workflows/lifecycle.cjs": {
+      "revision": "e31ac82d54ed5e79d4a125975c2cbe8b34207630",
+      "source": "setup-project-workflows/assets/templates/github/lifecycle.cjs"
+    },
+    ".github/workflows/project-lifecycle.yml": {
+      "revision": "e31ac82d54ed5e79d4a125975c2cbe8b34207630",
+      "source": "setup-project-workflows/assets/templates/github/project-lifecycle.yml.template"
+    }
+  },
+  "schema_version": 1
+}
