@@ -44,10 +44,12 @@ The UI currently has a single-address search experience and hardcoded/unsupporte
 
 ## Ready for Human QA
 
-- [ ] Start `npm run dev:fake` and open `http://landlordmapper.localhost:5173`; verify cross-field queries (`2200`, `2200 Marigold`, `1705 Congress`, `Congres`), synthetic-data banner, multi-result cards, undefined viability treatment, ownership separation, unit caveats, unintegrated feeds, and mobile layout (`390px`).
-- [ ] Open `2200 Oakwood Lane` and verify that "Other Properties in This Landlord Group" (`GROUP-200`) surfaces `2200 Oakwood Terrace` and `640 East Riverside Drive` and lets you navigate between them.
+- [x] Start `npm run dev:fake` and open `http://landlordmapper.localhost:5173`; verify cross-field queries (`2200`, `2200 Marigold`, `1705 Congress`, `Congres`), synthetic-data banner, multi-result cards, undefined viability treatment, ownership separation, unit caveats, unintegrated feeds, and mobile layout (`390px`).
+- [x] Open `2200 Oakwood Lane` and verify that "Other Properties in This Landlord Group" (`GROUP-200`) surfaces `2200 Oakwood Terrace` and `640 East Riverside Drive` and lets you navigate between them.
 
 ## Done
+
+- [x] 2026-12-14: Completed human UI QA on `http://landlordmapper.localhost:5173` (desktop and mobile `390px`); signed off on `(i)` info popovers, left-aligned 2-column rows, ToC sidebar, filter/sort controls, landlord-group links, and Texas map-pin icon before sharing PRs.
 
 - [x] 2026-12-12: Added the source-work project-workflows submodule and frontend workflow documentation.
 - [x] 2026-12-12: Created `feature/frontend-search-filter-ui`.
