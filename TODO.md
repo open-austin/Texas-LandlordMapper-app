@@ -8,7 +8,7 @@ Use this file as a short map; detailed work belongs in the relevant spike pair.
 
 ## Ready for Human QA
 
-- Open `http://landlordmapper.localhost:5173` in fake-data mode and test cross-field search (`2200`, `2200 Marigold`, `1705 Congress`, `Congres`), provenance & verification layout, separated ownership/agent/ID roles, unit-count caveats, unintegrated risk/CRM feeds, and the "Other Properties in This Landlord Group" links (`2200 Oakwood Lane` shares `GROUP-200` with `2200 Oakwood Terrace` and `640 East Riverside Drive`).
+- Signed off on fake-data preview UI (`http://landlordmapper.localhost:5173`, desktop and mobile `390px`) on 2026-12-14; ready for pre-meeting architecture benchmarking and PR review prep.
 
 ## Recently Completed
 
