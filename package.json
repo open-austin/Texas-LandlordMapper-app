@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "react-router build",
+    "build:pages": "react-router build && node scripts/stage-pages.mjs",
     "dev": "react-router dev",
     "start": "react-router-serve ./build/server/index.js"
   },

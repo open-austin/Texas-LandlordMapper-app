@@ -43,6 +43,17 @@ npm run build
 
 ## Deployment
 
+### GitHub Pages
+
+The GitHub Pages workflow builds a static frontend with prerendered routes and uses the same browser-side data connection. It leaves the existing Vercel build available.
+
+1. In **Settings → Pages**, set the source to **GitHub Actions**.
+2. In **Settings → Secrets and variables → Actions → Variables**, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Use the Supabase project URL and a browser-safe publishable or anonymous key. These values are included in the frontend bundle.
+3. From the default branch, run the **GitHub Pages** workflow manually. It reads the site's base path from Pages settings, so it can serve at the project URL or a custom domain.
+4. Open the published site, run an address search, and reload the results URL before changing the production domain.
+
+Pull requests build the static site with placeholder data settings for validation. They cannot publish it.
+
 ### Docker Deployment
 
 To build and run using Docker:
