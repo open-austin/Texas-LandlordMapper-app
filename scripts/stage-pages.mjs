@@ -27,3 +27,8 @@ if (subdirectory) {
     await cp(join(renderedPages, entry), join(artifact, entry), { recursive: true });
   }
 }
+
+await cp(
+  join("node_modules", "sql.js", "dist", "sql-wasm.wasm"),
+  join(artifact, "sql-wasm.wasm"),
+);

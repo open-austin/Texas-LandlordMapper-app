@@ -28,29 +28,30 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Check the project-site build
+      - name: Run unit tests
+        run: node --test app/services/*.test.js
+      - name: Check the project-site build with sample SQLite snapshot
         if: github.event_name == 'pull_request'
-        run: npm run build:pages
+        run: |
+          npm run build:pages
+          python3 scripts/build-sqlite-snapshot.py --sample --output build/pages/data/properties-compact.sqlite.gz
         env:
           GITHUB_PAGES_BASE_PATH: /${{ github.event.repository.name }}
-          VITE_SUPABASE_URL: https://example.invalid
-          VITE_SUPABASE_ANON_KEY: test-publishable-key
+          VITE_LANDLORD_MAPPER_DATA_MODE: sqlite
       - name: Read the Pages settings
         if: github.event_name == 'workflow_dispatch'
         id: pages
         uses: actions/configure-pages@v5
-      - name: Build the site for publishing
+      - name: Build static site and package full SQLite snapshot for publishing
         if: github.event_name == 'workflow_dispatch'
         run: |
-          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
-            echo "::error::Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in repository Actions variables."
-            exit 1
-          fi
           npm run build:pages
+          curl -fsSL https://storage.googleapis.com/landlord-mapper-public-data/owners_data_total_supp.csv -o owners_data_total_supp.csv
+          python3 scripts/build-sqlite-snapshot.py --input owners_data_total_supp.csv --output build/pages/data/properties-compact.sqlite.gz
+          rm -f owners_data_total_supp.csv
         env:
           GITHUB_PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_LANDLORD_MAPPER_DATA_MODE: sqlite
       - name: Upload the Pages artifact
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-pages-artifact@v4
