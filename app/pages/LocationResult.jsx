@@ -17,6 +17,10 @@ import InfoPopover from '../components/InfoPopover';
 import InfoRow from '../components/InfoRow';
 import SearchBar from '../components/home/SearchBar';
 import { getPropertiesByGroup, searchProperties } from '../services/landlordService';
+import {
+  getSearchFieldConfig,
+  normalizeSearchField,
+} from '../services/searchFields';
 
 const TOC_SECTIONS = [
   { id: 'overview', label: 'Property Overview' },
@@ -96,6 +100,8 @@ function filterAndSortResults(
 export default function LocationResult() {
   const [searchParams] = useSearchParams();
   const query = searchParams.get('q');
+  const field = normalizeSearchField(searchParams.get('field'));
+  const fieldConfig = getSearchFieldConfig(field);
   const navigate = useNavigate();
 
   const [results, setResults] = useState([]);
@@ -129,7 +135,7 @@ export default function LocationResult() {
     async function fetchData() {
       const normalizedQuery = query?.trim();
 
-      if (!normalizedQuery || normalizedQuery.length < 3) {
+      if (!normalizedQuery || normalizedQuery.length < fieldConfig.minLength) {
         setLoading(false);
         setResults([]);
         setInspectedProperty(null);
@@ -144,6 +150,7 @@ export default function LocationResult() {
 
       try {
         const searchResponse = await searchProperties(query, {
+          field: fieldConfig.value,
           signal: controller.signal,
           limit: 25,
           offset: 0,
@@ -169,7 +176,7 @@ export default function LocationResult() {
     fetchData();
 
     return () => controller.abort();
-  }, [query]);
+  }, [query, fieldConfig.value, fieldConfig.minLength]);
 
   const activeProperty =
     inspectedProperty || (selectedIndex !== null ? results[selectedIndex] : null);
@@ -242,6 +249,7 @@ export default function LocationResult() {
     try {
       const nextOffset = pagination.offset + pagination.limit;
       const searchResponse = await searchProperties(query, {
+        field: fieldConfig.value,
         limit: pagination.limit,
         offset: nextOffset,
       });
@@ -273,9 +281,14 @@ export default function LocationResult() {
   if (error || !results.length) {
     const errorContent = {
       'invalid-query': {
-        title: 'Enter at least 3 characters',
+        title:
+          fieldConfig.minLength === 1
+            ? 'Enter at least 1 character'
+            : `Enter at least ${fieldConfig.minLength} characters`,
         message:
-          'Search using a street address, property ID, owner name, or legal entity.',
+          fieldConfig.value === 'groupId'
+            ? 'Enter a landlord group ID such as 200 or GROUP-200.'
+            : 'Search using a street address, property ID, group ID, owner name, or legal entity.',
       },
       unavailable: {
         title: 'Property data is not available yet',
@@ -284,7 +297,7 @@ export default function LocationResult() {
       },
       'not-found': {
         title: 'No results found',
-        message: `We couldn't find any properties matching "${query}".`,
+        message: `We couldn't find any properties matching "${query}"${fieldConfig.value !== 'all' ? ` in ${fieldConfig.label}` : ''}.`,
       },
     }[error] || {
       title: 'No results found',
@@ -294,7 +307,7 @@ export default function LocationResult() {
     return (
       <div className="w-full max-w-4xl mx-auto p-6 sm:p-8 text-center">
         <div className="mb-6">
-          <SearchBar initialValue={query || ''} compact />
+          <SearchBar initialValue={query || ''} initialField={fieldConfig.value} compact />
         </div>
         <div className="bg-white p-8 sm:p-12 rounded-2xl shadow-sm border border-gray-200">
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
@@ -334,7 +347,7 @@ export default function LocationResult() {
           >
             <ArrowLeft className="w-4 h-4 mr-1.5" /> Home
           </button>
-          <SearchBar initialValue={query || ''} compact />
+          <SearchBar initialValue={query || ''} initialField={fieldConfig.value} compact />
         </div>
 
         {isFakeMode && (
@@ -354,7 +367,8 @@ export default function LocationResult() {
                 : `${results.length} potential matches${pagination.hasMore ? '+' : ''}`}
             </h1>
             <p className="mt-1 text-sm text-gray-600">
-              Choose the property that matches your query, "{query}".
+              Choose the property that matches your query, "{query}"
+              {fieldConfig.value !== 'all' ? ` in ${fieldConfig.label}` : ''}.
             </p>
           </div>
         </div>

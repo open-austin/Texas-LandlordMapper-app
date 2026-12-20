@@ -61,9 +61,30 @@ test('returns multiple ranked property results with pagination metadata', async 
       data: properties,
       pagination: { limit: 10, offset: 20, hasMore: true },
     });
-    assert.deepEqual(calls[0], {
+  assert.deepEqual(
+    calls[0],
+    {
       query: 'Congress',
       options: { limit: '10', offset: '20' },
+    },
+  );
+  });
+});
+
+test('allows single-character queries when searching by groupId', async () => {
+  const calls = [];
+  const repository = {
+    search: async (query, options) => {
+      calls.push({ query, options });
+      return { items: [], pagination: { limit: 25, offset: 0, hasMore: false } };
+    },
+  };
+  await withServer(repository, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/properties/search?q=1&field=groupId`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(calls[0], {
+      query: '1',
+      options: { field: 'groupId', limit: undefined, offset: undefined },
     });
   });
 });
