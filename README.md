@@ -1,8 +1,8 @@
-# Texas LandlordMapper frontend
+# Texas LandlordMapper App
 
-Frontend for Texas LandlordMapper, built with React Router.
+Web application for Texas LandlordMapper, built with React Router and designed for static GitHub Pages delivery with compressed SQLite data snapshots (and fake local fixtures for UI development).
 
-Related repositories: [data pipeline](https://github.com/open-austin/Texas-LandlordMapper) · [backend](https://github.com/open-austin/Texas-LandlordMapper-backend) · [design](https://github.com/open-austin/Texas-LandlordMapper-design).
+Related repositories: [data pipeline](https://github.com/open-austin/Texas-LandlordMapper) · [design](https://github.com/open-austin/Texas-LandlordMapper-design).
 
 ## Features
 
@@ -23,14 +23,18 @@ Install the dependencies:
 npm install
 ```
 
-To select a local source explicitly, use the Google Cloud API or opt into synthetic UI fixtures:
+To select a local source explicitly, use fake UI fixtures, a static compressed SQLite snapshot, or an optional custom HTTP API endpoint:
 
 ```bash
-# Live or deployed API
-VITE_API_BASE_URL=http://localhost:3001
+# Static compressed SQLite snapshot (MVP runtime)
+VITE_LANDLORD_MAPPER_DATA_MODE=sqlite
+VITE_SQLITE_URL=/data/properties-compact.sqlite.gz
+
+# Optional HTTP API endpoint (if running an external API server)
+VITE_API_BASE_URL=http://localhost:8080
 VITE_LANDLORD_MAPPER_DATA_MODE=live
 
-# Local frontend-only development fixtures
+# Local UI-only development fixtures
 VITE_LANDLORD_MAPPER_DATA_MODE=fake
 ```
 
@@ -53,13 +57,7 @@ npm run dev:fake
 
 Your application will be available at `http://landlordmapper.localhost:5173`.
 
-The frontend expects the property API at `VITE_API_BASE_URL` (served by the sibling `Texas-LandlordMapper-backend` repository). Start the backend API from that repository, then point `VITE_API_BASE_URL` at `http://localhost:8080`.
-
-Expected API endpoints:
-
-- `GET /health`
-- `GET /v1/properties/search?q=Congress&limit=25&offset=0`
-- `GET /v1/properties/group/:groupId?limit=25&offset=0`
+Per the 2026-12-20 team sync decision, the MVP removes the always-on Express/Cloud SQL backend server in favor of static GitHub Pages hosting consuming periodic compressed SQLite snapshots built from `owners_data_total_supp.csv`. The `landlordService.js` adapter still supports `VITE_API_BASE_URL` if an external API (`GET /health`, `GET /v1/properties/search`, `GET /v1/properties/group/:groupId`) is run later.
 
 ### Fake-data test values
 
@@ -77,9 +75,7 @@ records:
 | 3101 Manor Road | AUS-1005 | Manor Road Homes | Manor Road Homes LLC |
 | 900 West 12th Street | AUS-1006 | West Twelve Apartments | West Twelve Apartments LLC |
 
-Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`,
-owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`.
-Search automatically checks all four kinds of values; there is no field selector.
+Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`, group IDs such as `200` or `GROUP-200`, owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`. Use the search scope dropdown (`All fields`, `Address`, `Property ID`, `Group ID`, `Owner / Entity`) or search across all fields together.
 The query `2200` returns the three Oakwood fixture candidates.
 
 ## Building for Production
@@ -92,9 +88,9 @@ npm run build
 
 ## Deployment
 
-### Google Cloud backend
+### Static GitHub Pages & Data Snapshots
 
-Backend database schema, Cloud SQL CSV import instructions, and Cloud Run configuration live in the sibling `Texas-LandlordMapper-backend` repository. Never put database credentials in a `VITE_*` variable; Vite variables are included in browser assets.
+Periodic property CSV exports from `Texas-LandlordMapper-data-pipeline` (`owners_data_total_supp.csv`) are packaged into compact compressed SQLite snapshots (`.sqlite.gz`) for static GitHub Pages deployment so no idle cloud database or backend server is required for the MVP. Never put database credentials in a `VITE_*` variable; Vite variables are included in browser assets.
 
 ### Docker Deployment
 

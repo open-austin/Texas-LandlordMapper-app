@@ -1,5 +1,5 @@
 ---
-status: provisional
+status: decided-2026-12-20
 created: 2026-12-14
 audience: Texas LandlordMapper sync (2026-12-20)
 related:
@@ -58,10 +58,8 @@ Testing `001_create_properties.sql`, `import_columns.txt`, `002_finish_import.sq
 - **Hosted storage footprint:** Total Postgres database size reached **`311,416,499` bytes (`311.4 MB`)** (`207.8 MB` table + `95.6 MB` across the 7 trigram/B-tree indexes), compared to **`81.5 MB` uncompressed (`19.3 MB` gzipped)** for compact SQLite + FTS5.
 - **Zero-server extraction:** The canonical `203.5 MB` CSV is already publicly readable in `gs://landlord-mapper-public-data/owners_data_total_supp.csv`, so verifying Postgres locally or building `.sqlite.gz` snapshots costs **$0** and never requires booting `landlord-mapper-etl` on Cloud SQL.
 
-## Practical Migration & Hybrid Path
-1. Keep the `landlordService.js` boundary cleanly separated from Express routes, and keep `backend/` decoupled (`PR #12` / `Texas-LandlordMapper-backend#1`) so server and client lifecycles do not tangle.
-2. Verify Tingting's Cloud SQL SQL (`001_create_properties.sql` + `propertyRepository.js`) against real PostgreSQL with `owners_data_total_supp.csv` so the team has apples-to-apples Postgres latency alongside this SQLite benchmark.
-3. Evaluate packaging a pipeline build step in `Texas-LandlordMapper-data-pipeline` that emits `properties-compact.sqlite.gz` (~19.3 MB) alongside `owners_data_total_supp.csv` whenever scrapes run.
-4. Decide at the Dec 20 sync whether the MVP target is:
-   - Hosted Cloud Run + Cloud SQL (`#511` owner + billing plan required), or
-   - Local-first desktop/offline-capable native app (Electron/Tauri/local runner or browser WASM+OPFS) pulling `properties-compact.sqlite.gz` periodically from public GitHub Releases (or GCS by `ETag`) — aligning with Open Austin's commitment to publishing public civic data openly at zero server cost.
+## 2026-12-20 Sync Outcome & Updated Path
+1. At the December 20, 2026 team sync, the team dismissed Elasticsearch (`~8 GB` RAM + JVM cluster) and deferred a downloadable native desktop app (trust/signing/mobile concerns) until GATO expresses interest.
+2. Consensus converged on **static web hosting via GitHub Pages paired with periodic compressed SQLite snapshots** generated from `owners_data_total_supp.csv`, retiring the always-on Cloud SQL backend server (`Texas-LandlordMapper-backend` deleted) and renaming this repo to **`Texas-LandlordMapper-app`**.
+3. Keep the `landlordService.js` adapter clean so UI components support `fake` fixtures, static compressed SQLite snapshots in the browser, and optional live HTTP API endpoints transparently.
+4. Keep `.github/` Project `#12` automation/templates across the three active repositories (`Texas-LandlordMapper-app`, `Texas-LandlordMapper-data-pipeline`, `Texas-LandlordMapper-design`).

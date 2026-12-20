@@ -20,5 +20,5 @@ Use this file as a short map; detailed work belongs in the relevant spike pair.
 
 ## Later
 
-- Verify PostgreSQL search SQL in sibling `Texas-LandlordMapper-backend` against a live or Dockerized PostgreSQL instance with imported CSV data, and confirm server-side filter parameters and search architecture (Postgres vs. Elasticsearch vs. local-first snapshot) with the team.
-- Review stacked structural proposals (`feature/remove-contact-page`, `feature/structural-decoupling`) and provision the cross-repo Open Austin GitHub Project once authorized.
+- Ship static GitHub Pages MVP backed by periodic compressed SQLite snapshots (`feature/github-pages-deployment`), after retiring the standalone `-backend` repo and renaming this repository to `Texas-LandlordMapper-app`.
+- Follow up with Tingting on Group ID / scoped search UX (`feature/frontend-search-filter-ui`) and with Kevin/Adrian on pipeline `.sqlite.gz` publishing and cross-repo [Project #12](https://github.com/orgs/open-austin/projects/12) tracking.

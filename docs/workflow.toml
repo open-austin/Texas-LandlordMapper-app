@@ -1,7 +1,7 @@
 schema_version = 1
 
 [project]
-name = "Texas-LandlordMapper-frontend"
+name = "Texas-LandlordMapper-app"
 root = ".."
 
 [documents]

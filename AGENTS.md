@@ -1,6 +1,6 @@
 # Agent Instructions
 
-This repository contains the Texas LandlordMapper React Router frontend. The Express API and PostgreSQL schema live in the sibling `Texas-LandlordMapper-backend` repository (`backend/` is excised on this structural proposal branch).
+This repository contains the Texas LandlordMapper React Router web application (`Texas-LandlordMapper-app`). Per the 2026-12-20 sync consensus, the Express/Cloud SQL server (`backend/`) is retired from the static MVP in favor of GitHub Pages hosting with periodic compressed SQLite snapshots generated from the data pipeline (Tingting's prior Cloud SQL backend commits remain preserved in branch history on `feature/google-cloud-backend`, `#10`, and `#11`).
 
 ## Workflow source
 

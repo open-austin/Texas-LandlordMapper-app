@@ -53,7 +53,7 @@ export default function DataSources() {
             Unit counts and landlord groups are derived heuristics, and ownership filings can lag or change. Always verify against original county and Comptroller records before acting.
           </p>
           <a
-            href="https://github.com/open-austin/Texas-LandlordMapper-frontend/issues"
+            href="https://github.com/open-austin/Texas-LandlordMapper-app/issues"
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center text-blue-600 hover:underline font-medium"
@@ -68,8 +68,7 @@ export default function DataSources() {
         <h2 className="text-2xl font-bold text-gray-900 mb-6">Our Technology</h2>
         <div className="prose prose-blue max-w-none text-gray-600">
           <p>
-            Texas LandlordMapper aggregates data from county appraisal districts and state corporate/tax filings.
-            Property records are stored in <strong>PostgreSQL on Google Cloud SQL</strong> and served through our API on Google Cloud Run.
+            Texas LandlordMapper aggregates public county appraisal district records and Texas business/tax filings into periodic static property snapshots served directly inside the browser app (with an optional HTTP API adapter for local or backend deployments).
           </p>
           <p className="mt-4">
             Data processing normalizes street addresses (e.g., &quot;Street&quot; to &quot;St&quot;) and clusters properties with shared mailing addresses, registered agents, and entity links into derived landlord groups.
