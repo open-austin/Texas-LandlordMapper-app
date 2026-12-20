@@ -41,12 +41,17 @@ export function createApp({ repository, allowedOrigins }) {
     response.json({ status: 'ok' });
   });
 
+const VALID_SEARCH_FIELDS = new Set(['all', 'address', 'propertyId', 'groupId', 'owner']);
+
   app.get('/v1/properties/search', async (request, response) => {
     const query = typeof request.query.q === 'string' ? request.query.q.trim() : '';
+    const requestedField = typeof request.query.field === 'string' ? request.query.field.trim() : 'all';
+    const field = VALID_SEARCH_FIELDS.has(requestedField) ? requestedField : 'all';
+    const minLength = field === 'groupId' ? 1 : 3;
 
-    if (query.length < 3 || query.length > 200) {
+    if (query.length < minLength || query.length > 200) {
       return response.status(400).json({
-        error: 'Query must be between 3 and 200 characters.',
+        error: `Query must be between ${minLength} and 200 characters.`,
       });
     }
 
@@ -54,7 +59,8 @@ export function createApp({ repository, allowedOrigins }) {
     const offset = request.query.offset;
 
     try {
-      const result = await repository.search(query, { limit, offset });
+      const options = field === 'all' ? { limit, offset } : { field, limit, offset };
+      const result = await repository.search(query, options);
       return response.json(formatPaginatedResponse(result));
     } catch (error) {
       console.error('Property search failed:', error);

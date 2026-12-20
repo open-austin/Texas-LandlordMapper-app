@@ -1,5 +1,6 @@
 import { getJson } from '../lib/api';
 import { findDevFixturesByGroup, searchDevFixtures } from './devFixtures';
+import { normalizeSearchField } from './searchFields';
 
 function toPaginatedResult(response, limit, offset) {
   const items = Array.isArray(response?.data) ? response.data : [];
@@ -14,13 +15,19 @@ function toPaginatedResult(response, limit, offset) {
 
 export async function searchProperties(
   query,
-  { signal, limit = 25, offset = 0 } = {},
+  { field = 'all', signal, limit = 25, offset = 0 } = {},
 ) {
   const normalizedQuery = query?.trim();
   if (!normalizedQuery) return null;
 
+  const normalizedField = normalizeSearchField(field);
+
   if (import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE === 'fake') {
-    return searchDevFixtures(normalizedQuery, { limit, offset });
+    return searchDevFixtures(normalizedQuery, {
+      field: normalizedField,
+      limit,
+      offset,
+    });
   }
 
   const search = new URLSearchParams({
@@ -28,6 +35,9 @@ export async function searchProperties(
     limit: String(limit),
     offset: String(offset),
   });
+  if (normalizedField !== 'all') {
+    search.set('field', normalizedField);
+  }
   const response = await getJson(`/v1/properties/search?${search}`, { signal });
   return toPaginatedResult(response, limit, offset);
 }

@@ -63,3 +63,19 @@ test('looks up related properties sharing a landlord group_assign ID', async () 
   assert.match(calls[0][0], /WHERE group_assign = \$1/);
   assert.deepEqual(calls[0][1], ['GROUP-1', 11, 0]);
 });
+
+test('restricts search SQL to group_assign when field is groupId', async () => {
+  const calls = [];
+  const db = {
+    query: async (...args) => {
+      calls.push(args);
+      return { rows: [{ situs_address: '100 Congress Ave', group_assign: '1', search_match: 'Exact group ID' }] };
+    },
+  };
+  const repository = createPropertyRepository(db);
+  const result = await repository.search('1', { field: 'groupId' });
+
+  assert.equal(result.items.length, 1);
+  assert.match(calls[0][0], /group_assign ILIKE \$5/);
+  assert.doesNotMatch(calls[0][0], /situs_address ILIKE \$5/);
+});
