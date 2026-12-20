@@ -9,7 +9,7 @@ export default function Home() {
           Find the Owner. Know the Property.
         </h1>
         <p className="text-lg text-gray-500 mb-10">
-          Search millions of records to map property ownership.
+          Search Texas property records by address, property ID, group ID, owner, or legal entity.
         </p>
         <SearchBar />
       </div>

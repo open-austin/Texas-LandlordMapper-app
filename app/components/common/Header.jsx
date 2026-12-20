@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router'; 
-import { MapPin, Menu, X } from 'lucide-react';
+import { NavLink } from 'react-router';
+import { Menu, X } from 'lucide-react';
+import TexasPinIcon from './TexasPinIcon';
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const navItems = ['About', 'Data Sources', 'Contact'];
+  const navItems = ['About', 'Data Sources'];
 
   return (
     <header className="bg-white shadow-sm sticky top-0 z-50 border-b border-gray-100">
@@ -19,11 +20,10 @@ export default function Header() {
               className="flex items-center space-x-2 cursor-pointer" 
               onClick={() => setIsMenuOpen(false)}
             >
-              {/* Icon scales up on large screens */}
-              <MapPin className="w-6 h-6 lg:w-7 lg:h-7 text-blue-600 transition-all duration-200" />
+              <TexasPinIcon className="w-8 h-8 lg:w-9 lg:h-9 text-blue-600 transition-all duration-200" />
               {/* Text scales up on large screens */}
-              <span className="text-xl lg:text-2xl font-extrabold text-blue-700 tracking-wider transition-all duration-200">
-                Landlord Mapper
+              <span className="text-xl lg:text-2xl font-extrabold text-blue-700 tracking-tight transition-all duration-200">
+                Texas LandlordMapper
               </span>
             </NavLink>
           </div>
