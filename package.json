@@ -7,7 +7,10 @@
     "build:pages": "react-router build && node scripts/stage-pages.mjs",
     "dev": "react-router dev",
     "dev:fake": "VITE_LANDLORD_MAPPER_DATA_MODE=fake react-router dev",
-    "start": "react-router-serve ./build/server/index.js"
+    "dev:sqlite": "VITE_LANDLORD_MAPPER_DATA_MODE=sqlite react-router dev",
+    "snapshot:sample": "python3 scripts/build-sqlite-snapshot.py --sample --output public/data/properties-compact.sqlite.gz && cp node_modules/sql.js/dist/sql-wasm.wasm public/sql-wasm.wasm",
+    "start": "react-router-serve ./build/server/index.js",
+    "test": "node --test app/services/*.test.js"
   },
   "dependencies": {
     "@react-router/node": "^7.7.1",

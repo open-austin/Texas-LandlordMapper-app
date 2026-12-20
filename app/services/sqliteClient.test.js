@@ -20,7 +20,8 @@ async function createTestRepository() {
     INSERT INTO properties VALUES
       ('2025','2200 OAKWOOD LN','AUS-1002','78704','4800','6','1984','B2','FALSE','FALSE','TRUE','MARIGOLD LLC','N/A','2020-01-15','Travis','Marigold Residential','2025','Marigold Residential Properties LLC','320001','Active','801','Agent A','GROUP-200','0.42','0.55'),
       ('2025','2200 OAKWOOD TER','AUS-1008','78704','6200','8','1991','B2','FALSE','FALSE','TRUE','OAKWOOD LLC','N/A','NA','Travis','Oakwood Holdings','2025','Oakwood Terrace Holdings LLC','320002','Active','802','Agent A','GROUP-200','0.45','0.50'),
-      ('2025','1705 S CONGRESS AVE','AUS-1004','78704','9400','14','1978','B2','TRUE','TRUE','FALSE','CONGRESS VENTURES','N/A','NA','Travis','Congress Street Community Ventures','2025','Congress Street Community Ventures LLC','320003','Active','803','Agent B','1','0.61','0.72');
+      ('2025','1705 S CONGRESS AVE','AUS-1004','78704','9400','14','1978','B2','TRUE','TRUE','FALSE','CONGRESS VENTURES','N/A','NA','Travis','Congress Street Community Ventures','2025','Congress Street Community Ventures LLC','320003','Active','803','Agent B','1','0.61','0.72'),
+      ('2025','106 PR 6731 NATALIA','MED-9001','78059','1800','2','2001','A1','FALSE','FALSE','TRUE','MEDINA OWNER','N/A','NA','Medina','Medina Owner','2025','','','','','','2200','0.20','0.30');
     CREATE INDEX idx_properties_group ON properties(group_assign);
     CREATE VIRTUAL TABLE properties_fts USING fts4(
       content="properties",
@@ -37,9 +38,14 @@ test('queries compressed sqlite snapshot with FTS4, field scopes, Group ID searc
 
   const oakwood = await repo.search('2200');
   assert.deepEqual(
-    oakwood.items.map((item) => item.propertyId),
+    oakwood.items.slice(0, 2).map((item) => item.propertyId),
     ['AUS-1002', 'AUS-1008'],
   );
+  assert.equal(oakwood.items[0].searchMatch, 'Address');
+
+  const explicitNumericGroup = await repo.search('2200', { field: 'groupId' });
+  assert.equal(explicitNumericGroup.items[0].propertyId, 'MED-9001');
+  assert.equal(explicitNumericGroup.items[0].searchMatch, 'Exact group ID');
 
   const singleCharGroup = await repo.search('1', { field: 'groupId' });
   assert.equal(singleCharGroup.items.length, 1);

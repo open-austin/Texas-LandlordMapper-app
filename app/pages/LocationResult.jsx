@@ -16,7 +16,11 @@ import {
 import InfoPopover from '../components/InfoPopover';
 import InfoRow from '../components/InfoRow';
 import SearchBar from '../components/home/SearchBar';
-import { getPropertiesByGroup, searchProperties } from '../services/landlordService';
+import {
+  getDataMode,
+  getPropertiesByGroup,
+  searchProperties,
+} from '../services/landlordService';
 import {
   getSearchFieldConfig,
   normalizeSearchField,
@@ -120,7 +124,8 @@ export default function LocationResult() {
   const [groupOnly, setGroupOnly] = useState(false);
   const [sortBy, setSortBy] = useState('relevance');
 
-  const isFakeMode = import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE === 'fake';
+  const dataMode = getDataMode();
+  const isFakeMode = dataMode === 'fake';
 
   useEffect(() => {
     setYearFilter('all');
@@ -291,9 +296,14 @@ export default function LocationResult() {
             : 'Search using a street address, property ID, group ID, owner name, or legal entity.',
       },
       unavailable: {
-        title: 'Property data is not available yet',
+        title:
+          dataMode === 'sqlite'
+            ? 'Could not load property data'
+            : 'Property data is not available yet',
         message:
-          'The backend database is offline. Please try again after it has been started.',
+          dataMode === 'sqlite'
+            ? 'The static property snapshot could not be loaded. Refresh the page or try again shortly.'
+            : 'The backend database is offline. Please try again after it has been started.',
       },
       'not-found': {
         title: 'No results found',
@@ -382,7 +392,7 @@ export default function LocationResult() {
               </span>
               <InfoPopover
                 label="Filter Scope"
-                text="First-pass UI controls filtering and sorting the currently loaded results. Server-side filtering across the full database will be added once the team finalizes which filters ship first."
+                text="Controls filtering and sorting for the currently loaded search matches."
               />
             </div>
             {hasActiveFilters && (
@@ -1091,7 +1101,7 @@ export default function LocationResult() {
               </h2>
               <InfoPopover
                 label="Unintegrated Feeds"
-                text="These datasets are not connected to the property API yet. Showing 'Not yet integrated' avoids implying zero code complaints, evictions, or lawsuits."
+                text="These datasets are not integrated into property records yet. Showing 'Not yet integrated' avoids implying zero code complaints, evictions, or lawsuits."
               />
             </div>
             <div className="p-6">

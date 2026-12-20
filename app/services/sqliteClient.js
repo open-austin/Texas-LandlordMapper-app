@@ -53,16 +53,6 @@ const RANKED_FIELDS = [
     get: (row) => [row.situs_pid],
   },
   {
-    key: 'groupId',
-    label: 'Group ID',
-    exactLabel: 'Exact group ID',
-    exactRank: 950,
-    prefixRank: 780,
-    subRank: 630,
-    ftsColumns: ['group_assign'],
-    get: (row) => [row.group_assign],
-  },
-  {
     key: 'address',
     label: 'Address',
     exactLabel: 'Exact address',
@@ -91,6 +81,16 @@ const RANKED_FIELDS = [
     subRank: 560,
     ftsColumns: ['owner_name_scraped', 'owner_name'],
     get: (row) => [row.owner_name_scraped, row.owner_name],
+  },
+  {
+    key: 'groupId',
+    label: 'Group ID',
+    exactLabel: 'Exact group ID',
+    exactRank: 540,
+    prefixRank: 520,
+    subRank: 500,
+    ftsColumns: ['group_assign'],
+    get: (row) => [row.group_assign],
   },
 ];
 
@@ -267,17 +267,43 @@ export function createSqliteRepository(db) {
 
       let rows = [];
       if (field === 'groupId' && rawTokens.length === 1) {
-        const token = rawTokens[0];
-        const likePattern = `%${token.replace(/[\\%_]/g, '\\$&')}%`;
+        const rawGroup = String(query || '').trim();
         rows = execRows(
           db,
           `SELECT ${PROPERTY_SELECT_COLUMNS}
            FROM properties p
-           WHERE LOWER(COALESCE(p.group_assign, '')) LIKE ? ESCAPE '\\'
-           ORDER BY CASE WHEN LOWER(p.group_assign) = ? THEN 0 ELSE 1 END, p.situs_address, p.situs_pid
+           WHERE p.group_assign = ?
+           ORDER BY p.situs_address, p.situs_pid
            LIMIT ?`,
-          [likePattern, token, candidateFetchCap],
+          [rawGroup, candidateFetchCap],
         );
+        if (rows.length === 0) {
+          const upperGroup = rawGroup.toUpperCase();
+          if (upperGroup !== rawGroup) {
+            rows = execRows(
+              db,
+              `SELECT ${PROPERTY_SELECT_COLUMNS}
+               FROM properties p
+               WHERE p.group_assign = ?
+               ORDER BY p.situs_address, p.situs_pid
+               LIMIT ?`,
+              [upperGroup, candidateFetchCap],
+            );
+          }
+        }
+        if (rows.length === 0) {
+          const token = rawTokens[0];
+          const likePattern = `%${token.replace(/[\\%_]/g, '\\$&')}%`;
+          rows = execRows(
+            db,
+            `SELECT ${PROPERTY_SELECT_COLUMNS}
+             FROM properties p
+             WHERE LOWER(COALESCE(p.group_assign, '')) LIKE ? ESCAPE '\\'
+             ORDER BY p.situs_address, p.situs_pid
+             LIMIT ?`,
+            [likePattern, candidateFetchCap],
+          );
+        }
       } else if (ftsTokens.length > 0) {
         const matchExpr = buildFtsMatchExpression(ftsTokens, activeFields);
         rows = execRows(

@@ -529,10 +529,10 @@ const FIELD_KEYS_BY_SCOPE = {
 
 const FIXTURE_SEARCH_FIELDS = [
   { key: 'propertyId', label: 'Property ID', exactLabel: 'Exact property ID', similarLabel: 'Similar property ID', exactRank: 1000, prefixRank: 800, subRank: 650, fuzzy: true, get: (r) => r.propertyId },
-  { key: 'groupId', label: 'Group ID', exactLabel: 'Exact group ID', similarLabel: 'Similar group ID', exactRank: 950, prefixRank: 780, subRank: 630, fuzzy: false, get: (r) => r.groupId || r.ownership?.groupId || '' },
   { key: 'address', label: 'Address', exactLabel: 'Exact address', similarLabel: 'Similar address', exactRank: 900, prefixRank: 750, subRank: 600, fuzzy: true, get: (r) => r.address },
   { key: 'owner', label: 'Owner name', exactLabel: 'Exact owner name', similarLabel: 'Similar owner name', exactRank: 840, prefixRank: 710, subRank: 560, fuzzy: true, get: (r) => r.ownership.owner },
   { key: 'entity', label: 'Legal entity', exactLabel: 'Exact legal entity', similarLabel: 'Similar legal entity', exactRank: 850, prefixRank: 700, subRank: 550, fuzzy: true, get: (r) => r.ownership.ownerEntity },
+  { key: 'groupId', label: 'Group ID', exactLabel: 'Exact group ID', similarLabel: 'Similar group ID', exactRank: 540, prefixRank: 520, subRank: 500, fuzzy: false, get: (r) => r.groupId || r.ownership?.groupId || '' },
 ];
 
 export function searchDevFixtures(query, { field = 'all', limit = 25, offset = 0 } = {}) {

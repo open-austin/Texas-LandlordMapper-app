@@ -6,6 +6,7 @@
 /.react-router/
 /build/
 /public/data/
+/public/sql-wasm.wasm
 *.sqlite
 *.sqlite.gz
 owners_data_total_supp.csv
