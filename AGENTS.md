@@ -1,6 +1,6 @@
 # Agent Instructions
 
-This repository contains the Texas LandlordMapper React Router frontend and, for the current Google Cloud backend integration, a small Express API under `backend/`.
+This repository contains the Texas LandlordMapper React Router web application (`Texas-LandlordMapper-app`). Per the 2026-12-20 sync consensus, the Express/Cloud SQL server (`backend/`) is retired from the static MVP in favor of GitHub Pages hosting with periodic compressed SQLite snapshots generated from the data pipeline (Tingting's prior Cloud SQL backend commits remain preserved in branch history on `feature/google-cloud-backend`, `#10`, and `#11`).
 
 ## Workflow source
 
@@ -13,8 +13,8 @@ Preserve commit history. Prefer merges and targeted commits over squash, rebase,
 ## Frontend work
 
 - Keep the frontend independent from the backend data provider through `app/services/landlordService.js`.
-- `VITE_API_BASE_URL` selects the Google Cloud API. Missing API configuration must produce a clear setup or unavailable-state message, not a silent fallback.
-- Development fake data is for UI work only and must be visually distinguishable from live data. The fake-data mode must not affect production builds or send fake records through production search.
+- Default runtime mode is `sqlite` (loading `/data/properties-compact.sqlite.gz`); setting `VITE_API_BASE_URL` selects the external HTTP API (`live`) unless overridden by `VITE_LANDLORD_MAPPER_DATA_MODE`. Missing snapshot or API configuration must produce a clear unavailable-state message, not a silent fallback.
+- Development fake data (`npm run dev:fake`) is for isolated UI work only and must be visually distinguishable from real data. The fake-data mode must not affect production builds or send fake records through production search.
 - Search is property-oriented. It may match address, property ID, owner name, or legal/entity name, but its UI copy must not imply that each record is validated.
 - Multi-result search and year/group filters require backend support. Do not promise those controls until the API exposes bounded, real data.
 - Undefined viability must be visibly marked "Not yet defined." It must not present `75` as a meaningful score.
@@ -28,7 +28,7 @@ Run the smallest relevant checks before and after changes:
 - `npm install` or `npm ci` when dependencies changed or were not installed.
 - `npm run build`
 - `npm test` if tests exist.
-- `npm run dev` for browser QA, after using fake data unless the user requested live backend verification.
+- `npm run dev` for browser QA against the local compressed SQLite snapshot (`npm run snapshot:full` builds it from the public GCS CSV).
 
 Review the full scoped diff, package-lock changes, and generated files. Do not commit credentials or `.env.local` values.
 

@@ -46,7 +46,7 @@ function buildFreshnessLabel(situsYear, ownerActiveYear) {
   return parts.length ? parts.join(' · ') : 'Update date not currently exposed';
 }
 
-export function mapProperty(data) {
+export function mapProperty(data, { defaultSource = 'Public property snapshot (SQLite)' } = {}) {
   const recordedOwner = present(data.owner_name);
   const scrapedOwner = present(data.owner_name_scraped);
   const legalEntity = present(data.corp_business_name);
@@ -126,8 +126,8 @@ export function mapProperty(data) {
     },
     provenance: {
       source: county
-        ? `${county} appraisal & Texas Comptroller records (Cloud SQL)`
-        : 'PostgreSQL / Google Cloud SQL',
+        ? `${county} appraisal & Texas Comptroller records`
+        : defaultSource,
       county,
       situsYear,
       ownerActiveYear,

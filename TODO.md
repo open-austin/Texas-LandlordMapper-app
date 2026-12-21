@@ -20,5 +20,5 @@ Use this file as a short map; detailed work belongs in the relevant spike pair.
 
 ## Later
 
-- Verify PostgreSQL search SQL against a live or Dockerized PostgreSQL instance with imported CSV data, and confirm server-side filter parameters and search architecture (Postgres vs. Elasticsearch vs. local-first snapshot) with the team.
-- Review separate structural cleanup branch (`feature/remove-contact-page`) via its own GitHub issue and PR.
+- Ship static GitHub Pages MVP backed by periodic compressed SQLite snapshots (PR `#15` on `main`), after renaming this repository to `Texas-LandlordMapper-app` and retiring the standalone `-backend` repo.
+- Follow up with Tingting on adding Group ID matching to the unified search (showing both address/owner/entity and group matches with post-search filters rather than a separate dropdown, as its own PR) and with Kevin/Adrian on pipeline `.sqlite.gz` publishing and cross-repo [Project #12](https://github.com/orgs/open-austin/projects/12) tracking.

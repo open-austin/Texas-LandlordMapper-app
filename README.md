@@ -1,8 +1,8 @@
-# Texas LandlordMapper frontend
+# Texas LandlordMapper App
 
-Frontend for Texas LandlordMapper, built with React Router.
+Web application for Texas LandlordMapper, built with React Router and designed for static GitHub Pages delivery with compressed SQLite data snapshots (and fake local fixtures for UI development).
 
-Related repositories: [data collection and processing](https://github.com/open-austin/Texas-LandlordMapper) · [design](https://github.com/open-austin/Texas-LandlordMapper-design).
+Related repository: [data pipeline](https://github.com/open-austin/Texas-LandlordMapper).
 
 ## Features
 
@@ -23,14 +23,18 @@ Install the dependencies:
 npm install
 ```
 
-To select a local source explicitly, use the Google Cloud API or opt into synthetic UI fixtures:
+To select a local source explicitly, use fake UI fixtures, a static compressed SQLite snapshot, or an optional custom HTTP API endpoint:
 
 ```bash
-# Live or deployed API
-VITE_API_BASE_URL=http://localhost:3001
+# Static compressed SQLite snapshot (MVP runtime)
+VITE_LANDLORD_MAPPER_DATA_MODE=sqlite
+VITE_SQLITE_URL=/data/properties-compact.sqlite.gz
+
+# Optional HTTP API endpoint (if running an external API server)
+VITE_API_BASE_URL=http://localhost:8080
 VITE_LANDLORD_MAPPER_DATA_MODE=live
 
-# Local frontend-only development fixtures
+# Local UI-only development fixtures
 VITE_LANDLORD_MAPPER_DATA_MODE=fake
 ```
 
@@ -38,38 +42,16 @@ The fake-data mode is for interface development only. It must not be enabled in 
 
 ### Development
 
-Copy the frontend environment file and start the frontend with HMR:
+Build the local compressed SQLite snapshot from the public GCS CSV export (`257,956` rows) and start the dev server:
 
 ```bash
-cp .env.example .env.local
+npm run snapshot:full
 npm run dev
 ```
 
-For the synthetic-data first pass, use the dedicated script:
+Your application will be available at `http://landlordmapper.localhost:5173`. (For offline/synthetic UI-only checks without downloading the snapshot, `npm run dev:fake` uses `devFixtures.js`.)
 
-```bash
-npm run dev:fake
-```
-
-Your application will be available at `http://landlordmapper.localhost:5173`.
-
-The frontend expects the property API at `VITE_API_BASE_URL`. To run the API
-locally, provide a PostgreSQL connection string and start the isolated backend:
-
-```bash
-npm install --prefix backend
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/landlordmapper \
-ALLOWED_ORIGINS=http://landlordmapper.localhost:5173 \
-npm run dev --prefix backend
-```
-
-The API is available at `http://localhost:8080`:
-
-- `GET /health`
-- `GET /v1/properties/search?q=Congress&limit=25&offset=0`
-- `GET /v1/properties/group/:groupId?limit=25&offset=0`
-
-Property search checks address, property ID, owner names (including scraped names), and legal-entity names together across multi-token queries. Results are ranked with exact IDs and addresses first, then prefix, cross-field token matches, and PostgreSQL `pg_trgm` word similarity for typos. Search and group endpoints return paginated candidates (`limit` up to 50, `offset`, `hasMore`), and each search result includes the field or fields that produced its strongest match. The database setup SQL creates the required `pg_trgm` and `group_assign` indexes.
+Per the 2026-12-20 team sync decision, the MVP removes the always-on Express/Cloud SQL backend server in favor of static GitHub Pages hosting consuming periodic compressed SQLite snapshots built from `owners_data_total_supp.csv`. The `landlordService.js` adapter still supports `VITE_API_BASE_URL` if an external API (`GET /health`, `GET /v1/properties/search`, `GET /v1/properties/group/:groupId`) is run later.
 
 ### Fake-data test values
 
@@ -87,9 +69,7 @@ records:
 | 3101 Manor Road | AUS-1005 | Manor Road Homes | Manor Road Homes LLC |
 | 900 West 12th Street | AUS-1006 | West Twelve Apartments | West Twelve Apartments LLC |
 
-Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`,
-owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`.
-Search automatically checks all four kinds of values; there is no field selector.
+Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`, owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`. Search automatically checks all four kinds of values; there is no field selector.
 The query `2200` returns the three Oakwood fixture candidates.
 
 ## Building for Production
@@ -102,53 +82,15 @@ npm run build
 
 ## Deployment
 
-### Google Cloud backend
+### GitHub Pages & Static SQLite Snapshots
 
-The target Google Cloud resources are:
+The GitHub Pages workflow builds a static frontend (`npm run build:pages`) with prerendered routes backed by periodic compressed SQLite snapshots (`properties-compact.sqlite.gz`) packaged from `Texas-LandlordMapper-data-pipeline`'s public `owners_data_total_supp.csv` export, so no live database server or API secrets are required.
 
-- Project: `landlord-mapper-texas-triangle`
-- Cloud SQL instance: `landlord-mapper-etl`
-- Region: `us-central1`
-- Database: `landlordmapper`
-- Source: `gs://landlord-mapper-public-data/owners_data_total_supp.csv`
+1. In **Settings → Pages**, set the source to **GitHub Actions**.
+2. From the default branch, run the **GitHub Pages** workflow manually (or locally build a snapshot with `python3 scripts/build-sqlite-snapshot.py --input owners_data_total_supp.csv --output public/data/properties-compact.sqlite.gz`).
+3. Open the published site, run a search, and reload the `/results` URL before pointing any custom subdomain at GitHub Pages.
 
-The source CSV is mapped to `backend/sql/001_create_properties.sql`. All import
-columns are initially stored as text so `NA` and mixed-format source fields do
-not abort the import; the API normalizes the selected values.
-
-Starting the stopped Cloud SQL instance begins billable compute. After approving
-that cutover step, run these commands in Cloud Shell:
-
-```bash
-gcloud config set project landlord-mapper-texas-triangle
-gcloud sql instances patch landlord-mapper-etl --activation-policy=ALWAYS
-gcloud sql databases create landlordmapper --instance=landlord-mapper-etl
-```
-
-Apply `backend/sql/001_create_properties.sql` to the `landlordmapper` database
-using Cloud SQL Studio or `psql`, then import the public CSV:
-
-```bash
-gcloud sql import csv landlord-mapper-etl \
-  gs://landlord-mapper-public-data/owners_data_total_supp.csv \
-  --database=landlordmapper \
-  --table=properties \
-  --columns="$(tr -d '\n' < backend/sql/import_columns.txt)"
-```
-
-The source has a header row. Apply `backend/sql/002_finish_import.sql` after the
-import to remove that row and refresh query statistics.
-
-Cloud Run must receive these server-side settings:
-
-- `INSTANCE_CONNECTION_NAME=landlord-mapper-texas-triangle:us-central1:landlord-mapper-etl`
-- `DB_NAME=landlordmapper`
-- `DB_USER=landlordmapper-api`
-- `DB_PASSWORD` from Secret Manager
-- `ALLOWED_ORIGINS` set to the deployed frontend origin
-
-Never put database credentials in a `VITE_*` variable; Vite variables are
-included in browser assets.
+Pull requests build the static site using a small fixture SQLite snapshot for validation without downloading the full 203 MB CSV or publishing the site.
 
 ### Docker Deployment
 

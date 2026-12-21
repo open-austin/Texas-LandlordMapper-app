@@ -1,5 +1,6 @@
 import { getJson } from '../lib/api';
 import { findDevFixturesByGroup, searchDevFixtures } from './devFixtures';
+import { getSqliteRepository } from './sqliteClient';
 
 function toPaginatedResult(response, limit, offset) {
   const items = Array.isArray(response?.data) ? response.data : [];
@@ -12,6 +13,13 @@ function toPaginatedResult(response, limit, offset) {
   return { items, pagination };
 }
 
+export function getDataMode() {
+  const configured = import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE?.trim();
+  if (configured) return configured;
+  if (import.meta.env.VITE_API_BASE_URL?.trim()) return 'live';
+  return 'sqlite';
+}
+
 export async function searchProperties(
   query,
   { signal, limit = 25, offset = 0 } = {},
@@ -19,8 +27,15 @@ export async function searchProperties(
   const normalizedQuery = query?.trim();
   if (!normalizedQuery) return null;
 
-  if (import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE === 'fake') {
+  const mode = getDataMode();
+
+  if (mode === 'fake') {
     return searchDevFixtures(normalizedQuery, { limit, offset });
+  }
+
+  if (mode === 'sqlite') {
+    const sqliteRepo = await getSqliteRepository();
+    return sqliteRepo.search(normalizedQuery, { limit, offset });
   }
 
   const search = new URLSearchParams({
@@ -41,8 +56,15 @@ export async function getPropertiesByGroup(
     return { items: [], pagination: { limit, offset, hasMore: false } };
   }
 
-  if (import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE === 'fake') {
+  const mode = getDataMode();
+
+  if (mode === 'fake') {
     return findDevFixturesByGroup(normalizedGroupId, { limit, offset });
+  }
+
+  if (mode === 'sqlite') {
+    const sqliteRepo = await getSqliteRepository();
+    return sqliteRepo.findByGroup(normalizedGroupId, { limit, offset });
   }
 
   const search = new URLSearchParams({

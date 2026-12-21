@@ -1,6 +1,7 @@
 import { vercelPreset } from "@vercel/react-router/vite";
 
-export default {
-  presets: [vercelPreset()],
-  ssr: true,
-};
+const pagesBasePath = process.env.GITHUB_PAGES_BASE_PATH;
+
+export default pagesBasePath === undefined
+  ? { presets: [vercelPreset()], ssr: true }
+  : { basename: pagesBasePath || "/", ssr: false, prerender: true };

@@ -1,7 +1,7 @@
 schema_version = 1
 
 [project]
-name = "Texas-LandlordMapper-frontend"
+name = "Texas-LandlordMapper-app"
 root = ".."
 
 [documents]
@@ -19,6 +19,7 @@ upstream_branch = "main"
 
 [workflows]
 run-project-spike = "docs/workflows/spikes.md"
+setup-project-workflows = "docs/workflows/github-project.md"
 
 [coordination]
 mode = "local"
