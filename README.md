@@ -2,7 +2,7 @@
 
 Web application for Texas LandlordMapper, built with React Router and designed for static GitHub Pages delivery with compressed SQLite data snapshots (and fake local fixtures for UI development).
 
-Related repositories: [data pipeline](https://github.com/open-austin/Texas-LandlordMapper) · [design](https://github.com/open-austin/Texas-LandlordMapper-design).
+Related repository: [data pipeline](https://github.com/open-austin/Texas-LandlordMapper).
 
 ## Features
 
