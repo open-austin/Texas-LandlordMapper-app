@@ -537,6 +537,7 @@ export function searchDevFixtures(query, { limit = 25, offset = 0 } = {}) {
     { label: 'Address', exactLabel: 'Exact address', similarLabel: 'Similar address', exactRank: 900, prefixRank: 750, subRank: 600, get: (r) => r.address },
     { label: 'Owner name', exactLabel: 'Exact owner name', similarLabel: 'Similar owner name', exactRank: 840, prefixRank: 710, subRank: 560, get: (r) => r.ownership.owner },
     { label: 'Legal entity', exactLabel: 'Exact legal entity', similarLabel: 'Similar legal entity', exactRank: 850, prefixRank: 700, subRank: 550, get: (r) => r.ownership.ownerEntity },
+    { label: 'Landlord Group ID', exactLabel: 'Exact Landlord Group ID', similarLabel: 'Exact Landlord Group ID', exactRank: 820, prefixRank: 0, subRank: 0, exactOnly: true, get: (r) => r.groupId || '' },
   ];
 
   const ranked = DEV_FIXTURES.flatMap((record) => {
@@ -551,6 +552,13 @@ export function searchDevFixtures(query, { limit = 25, offset = 0 } = {}) {
     for (const token of tokens) {
       let bestTokenScore = 0;
       fieldValues.forEach((field, index) => {
+        if (field.exactOnly) {
+          if (field.value && field.value === normalized && tokens.length === 1) {
+            perFieldTokenScores[index] += 1;
+            bestTokenScore = Math.max(bestTokenScore, 1);
+          }
+          return;
+        }
         const similarity = wordSimilarity(token, field.value);
         const matched = field.value.includes(token) || (token.length >= 3 && similarity >= 0.5);
         if (matched) {
@@ -571,10 +579,10 @@ export function searchDevFixtures(query, { limit = 25, offset = 0 } = {}) {
       if (field.value === normalized) {
         rank = field.exactRank;
         label = field.exactLabel;
-      } else if (field.value.startsWith(normalized)) {
+      } else if (field.prefixRank && field.value.startsWith(normalized)) {
         rank = field.prefixRank;
         label = field.label;
-      } else if (field.value.includes(normalized)) {
+      } else if (field.subRank && field.value.includes(normalized)) {
         rank = field.subRank;
       }
 

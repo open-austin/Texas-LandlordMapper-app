@@ -54,9 +54,19 @@ function matchesYearFilter(year, yearFilter) {
   return true;
 }
 
+function matchesFieldFilter(searchMatch, matchFilter) {
+  if (matchFilter === 'all') return true;
+  const label = String(searchMatch || '');
+  if (matchFilter === 'address') return /address/i.test(label);
+  if (matchFilter === 'property-id') return /property id/i.test(label);
+  if (matchFilter === 'owner-entity') return /owner|legal entity/i.test(label);
+  if (matchFilter === 'group-id') return /group id/i.test(label);
+  return true;
+}
+
 function filterAndSortResults(
   items,
-  { yearFilter, minUnitsFilter, groupOnly, sortBy },
+  { yearFilter, minUnitsFilter, groupOnly, matchFilter, sortBy },
 ) {
   const minUnits =
     minUnitsFilter === 'any' ? 0 : Number.parseInt(minUnitsFilter, 10) || 0;
@@ -69,6 +79,7 @@ function filterAndSortResults(
     if (!matchesYearFilter(year, yearFilter)) return false;
     if (minUnits > 0 && (units === null || units < minUnits)) return false;
     if (groupOnly && !groupId) return false;
+    if (!matchesFieldFilter(item.searchMatch, matchFilter)) return false;
     return true;
   });
 
@@ -116,6 +127,7 @@ export default function LocationResult() {
   const [yearFilter, setYearFilter] = useState('all');
   const [minUnitsFilter, setMinUnitsFilter] = useState('any');
   const [groupOnly, setGroupOnly] = useState(false);
+  const [matchFilter, setMatchFilter] = useState('all');
   const [sortBy, setSortBy] = useState('relevance');
 
   const dataMode = getDataMode();
@@ -125,6 +137,7 @@ export default function LocationResult() {
     setYearFilter('all');
     setMinUnitsFilter('any');
     setGroupOnly(false);
+    setMatchFilter('all');
     setSortBy('relevance');
   }, [query]);
 
@@ -134,7 +147,7 @@ export default function LocationResult() {
     async function fetchData() {
       const normalizedQuery = query?.trim();
 
-      if (!normalizedQuery || normalizedQuery.length < 3) {
+      if (!normalizedQuery || (normalizedQuery.length < 3 && !/^\d+$/.test(normalizedQuery))) {
         setLoading(false);
         setResults([]);
         setInspectedProperty(null);
@@ -278,9 +291,9 @@ export default function LocationResult() {
   if (error || !results.length) {
     const errorContent = {
       'invalid-query': {
-        title: 'Enter at least 3 characters',
+        title: 'Enter at least 3 characters (or a numeric Group ID)',
         message:
-          'Search using a street address, property ID, owner name, or legal entity.',
+          'Search using a street address, property ID, group ID, owner name, or legal entity.',
       },
       unavailable: {
         title:
@@ -327,11 +340,13 @@ export default function LocationResult() {
       yearFilter !== 'all' ||
       minUnitsFilter !== 'any' ||
       groupOnly ||
+      matchFilter !== 'all' ||
       sortBy !== 'relevance';
     const visibleResults = filterAndSortResults(results, {
       yearFilter,
       minUnitsFilter,
       groupOnly,
+      matchFilter,
       sortBy,
     });
 
@@ -378,7 +393,7 @@ export default function LocationResult() {
               </span>
               <InfoPopover
                 label="Filter Scope"
-                text="Controls filtering and sorting for the currently loaded search matches."
+                text="Controls filtering and sorting for the currently loaded search matches, including narrowing unified results by matched field."
               />
             </div>
             {hasActiveFilters && (
@@ -388,6 +403,7 @@ export default function LocationResult() {
                   setYearFilter('all');
                   setMinUnitsFilter('any');
                   setGroupOnly(false);
+                  setMatchFilter('all');
                   setSortBy('relevance');
                 }}
                 className="text-xs font-medium text-blue-600 hover:underline"
@@ -397,7 +413,27 @@ export default function LocationResult() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
+            <div>
+              <label
+                htmlFor="filter-match"
+                className="block text-xs font-medium text-gray-500 mb-1"
+              >
+                Matched in
+              </label>
+              <select
+                id="filter-match"
+                value={matchFilter}
+                onChange={(event) => setMatchFilter(event.target.value)}
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              >
+                <option value="all">All fields</option>
+                <option value="address">Address</option>
+                <option value="property-id">Property ID</option>
+                <option value="owner-entity">Owner / Legal entity</option>
+                <option value="group-id">Landlord Group ID</option>
+              </select>
+            </div>
             <div>
               <label
                 htmlFor="filter-year"
@@ -484,6 +520,7 @@ export default function LocationResult() {
                 setYearFilter('all');
                 setMinUnitsFilter('any');
                 setGroupOnly(false);
+                setMatchFilter('all');
                 setSortBy('relevance');
               }}
               className="mt-3 text-sm font-semibold text-blue-600 hover:underline"

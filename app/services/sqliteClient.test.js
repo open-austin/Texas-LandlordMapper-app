@@ -39,9 +39,17 @@ test('queries compressed sqlite snapshot with FTS4 unified search and landlord p
   const oakwood = await repo.search('2200');
   assert.deepEqual(
     oakwood.items.map((item) => item.propertyId),
-    ['AUS-1002', 'AUS-1008'],
+    ['MED-9001', 'AUS-1002', 'AUS-1008'],
   );
-  assert.equal(oakwood.items[0].searchMatch, 'Address');
+  assert.equal(oakwood.items[0].searchMatch, 'Exact Landlord Group ID');
+  assert.equal(oakwood.items[1].searchMatch, 'Address');
+
+  const numericGroup = await repo.search('1');
+  assert.deepEqual(
+    numericGroup.items.map((item) => item.propertyId),
+    ['AUS-1004'],
+  );
+  assert.equal(numericGroup.items[0].searchMatch, 'Exact Landlord Group ID');
 
   const crossField = await repo.search('2200 Marigold');
   assert.equal(crossField.items[0].propertyId, 'AUS-1002');

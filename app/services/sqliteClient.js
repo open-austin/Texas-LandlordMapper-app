@@ -6,6 +6,7 @@ const MAX_LIMIT = 50;
 const MAX_TOKENS = 6;
 
 const PROPERTY_SELECT_COLUMNS = `
+  p.rowid AS _rowid,
   p.situs_year,
   p.situs_address,
   p.situs_pid,
@@ -73,6 +74,17 @@ const RANKED_FIELDS = [
     subRank: 560,
     ftsColumns: ['owner_name_scraped', 'owner_name'],
     get: (row) => [row.owner_name_scraped, row.owner_name],
+  },
+  {
+    key: 'groupId',
+    label: 'Landlord Group ID',
+    exactLabel: 'Exact Landlord Group ID',
+    exactRank: 820,
+    prefixRank: 0,
+    subRank: 0,
+    exactOnly: true,
+    ftsColumns: [],
+    get: (row) => [row.group_assign],
   },
 ];
 
@@ -168,9 +180,13 @@ function scoreMatchedRow(row, normalizedQuery, rawTokens, activeFields) {
       exactOrPrefixLabel = fieldLabel;
     }
 
-    const tokenHits = rawTokens.filter((token) =>
-      values.some((value) => value.includes(token)),
-    ).length;
+    const tokenHits = field.exactOnly
+      ? values.some((value) => value === normalizedQuery)
+        ? rawTokens.length
+        : 0
+      : rawTokens.filter((token) =>
+          values.some((value) => value.includes(token)),
+        ).length;
 
     if (tokenHits > 0) {
       matchedLabels.push({ label: field.label, tokenHits });
@@ -242,13 +258,15 @@ export function createSqliteRepository(db) {
       }
 
       const activeFields = RANKED_FIELDS;
+      const ftsFields = activeFields.filter((field) => field.ftsColumns.length > 0);
       const rawTokens = tokenizeRawQuery(normalizedQuery);
       const ftsTokens = tokenizeFtsTerms(normalizedQuery);
       const candidateFetchCap = Math.max(200, (safeOffset + safeLimit + 1) * 4);
+      const runTextSearch = normalizedQuery.length >= 3;
 
       let rows = [];
-      if (ftsTokens.length > 0) {
-        const matchExpr = buildFtsMatchExpression(ftsTokens, activeFields);
+      if (runTextSearch && ftsTokens.length > 0) {
+        const matchExpr = buildFtsMatchExpression(ftsTokens, ftsFields);
         rows = execRows(
           db,
           `SELECT ${PROPERTY_SELECT_COLUMNS}
@@ -260,9 +278,29 @@ export function createSqliteRepository(db) {
         );
       }
 
-      if (rows.length === 0 && rawTokens.length > 0) {
-        const fallback = buildLikeFallbackQuery(rawTokens, activeFields, candidateFetchCap);
+      if (runTextSearch && rows.length === 0 && rawTokens.length > 0) {
+        const fallback = buildLikeFallbackQuery(rawTokens, ftsFields, candidateFetchCap);
         rows = execRows(db, fallback.sql, fallback.params);
+      }
+
+      if (rawTokens.length === 1) {
+        const groupRows = execRows(
+          db,
+          `SELECT ${PROPERTY_SELECT_COLUMNS}
+           FROM properties p
+           WHERE LOWER(TRIM(p.group_assign)) = ?
+           LIMIT ?`,
+          [normalizedQuery, candidateFetchCap],
+        );
+        if (groupRows.length > 0) {
+          const seenRowIds = new Set(rows.map((row) => row._rowid));
+          for (const groupRow of groupRows) {
+            if (!seenRowIds.has(groupRow._rowid)) {
+              seenRowIds.add(groupRow._rowid);
+              rows.push(groupRow);
+            }
+          }
+        }
       }
 
       const ranked = rows
