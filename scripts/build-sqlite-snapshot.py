@@ -191,7 +191,6 @@ def build_snapshot(rows, output_path: Path) -> int:
                 CREATE VIRTUAL TABLE properties_fts USING fts4(
                     content="properties",
                     situs_pid,
-                    group_assign,
                     situs_address,
                     owner_name,
                     owner_name_scraped,

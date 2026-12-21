@@ -1,6 +1,5 @@
 import { getJson } from '../lib/api';
 import { findDevFixturesByGroup, searchDevFixtures } from './devFixtures';
-import { normalizeSearchField } from './searchFields';
 import { getSqliteRepository } from './sqliteClient';
 
 function toPaginatedResult(response, limit, offset) {
@@ -23,29 +22,20 @@ export function getDataMode() {
 
 export async function searchProperties(
   query,
-  { field = 'all', signal, limit = 25, offset = 0 } = {},
+  { signal, limit = 25, offset = 0 } = {},
 ) {
   const normalizedQuery = query?.trim();
   if (!normalizedQuery) return null;
 
-  const normalizedField = normalizeSearchField(field);
   const mode = getDataMode();
 
   if (mode === 'fake') {
-    return searchDevFixtures(normalizedQuery, {
-      field: normalizedField,
-      limit,
-      offset,
-    });
+    return searchDevFixtures(normalizedQuery, { limit, offset });
   }
 
   if (mode === 'sqlite') {
     const sqliteRepo = await getSqliteRepository();
-    return sqliteRepo.search(normalizedQuery, {
-      field: normalizedField,
-      limit,
-      offset,
-    });
+    return sqliteRepo.search(normalizedQuery, { limit, offset });
   }
 
   const search = new URLSearchParams({
@@ -53,9 +43,6 @@ export async function searchProperties(
     limit: String(limit),
     offset: String(offset),
   });
-  if (normalizedField !== 'all') {
-    search.set('field', normalizedField);
-  }
   const response = await getJson(`/v1/properties/search?${search}`, { signal });
   return toPaginatedResult(response, limit, offset);
 }

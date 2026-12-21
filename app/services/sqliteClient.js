@@ -33,14 +33,6 @@ const PROPERTY_SELECT_COLUMNS = `
   p.rpl_themes
 `;
 
-const FIELD_SCOPES = {
-  all: ['propertyId', 'groupId', 'address', 'entity', 'owner'],
-  address: ['address'],
-  propertyId: ['propertyId'],
-  groupId: ['groupId'],
-  owner: ['entity', 'owner'],
-};
-
 const RANKED_FIELDS = [
   {
     key: 'propertyId',
@@ -81,16 +73,6 @@ const RANKED_FIELDS = [
     subRank: 560,
     ftsColumns: ['owner_name_scraped', 'owner_name'],
     get: (row) => [row.owner_name_scraped, row.owner_name],
-  },
-  {
-    key: 'groupId',
-    label: 'Group ID',
-    exactLabel: 'Exact group ID',
-    exactRank: 540,
-    prefixRank: 520,
-    subRank: 500,
-    ftsColumns: ['group_assign'],
-    get: (row) => [row.group_assign],
   },
 ];
 
@@ -251,7 +233,7 @@ function buildLikeFallbackQuery(tokens, allowedFields, candidateLimit) {
 
 export function createSqliteRepository(db) {
   return {
-    async search(query, { field = 'all', limit = DEFAULT_LIMIT, offset = 0 } = {}) {
+    async search(query, { limit = DEFAULT_LIMIT, offset = 0 } = {}) {
       const normalizedQuery = String(query || '').trim().toLowerCase();
       const safeLimit = clampLimit(limit);
       const safeOffset = clampOffset(offset);
@@ -259,52 +241,13 @@ export function createSqliteRepository(db) {
         return { items: [], pagination: { limit: safeLimit, offset: safeOffset, hasMore: false } };
       }
 
-      const scopeKeys = FIELD_SCOPES[field] || FIELD_SCOPES.all;
-      const activeFields = RANKED_FIELDS.filter((entry) => scopeKeys.includes(entry.key));
+      const activeFields = RANKED_FIELDS;
       const rawTokens = tokenizeRawQuery(normalizedQuery);
       const ftsTokens = tokenizeFtsTerms(normalizedQuery);
       const candidateFetchCap = Math.max(200, (safeOffset + safeLimit + 1) * 4);
 
       let rows = [];
-      if (field === 'groupId' && rawTokens.length === 1) {
-        const rawGroup = String(query || '').trim();
-        rows = execRows(
-          db,
-          `SELECT ${PROPERTY_SELECT_COLUMNS}
-           FROM properties p
-           WHERE p.group_assign = ?
-           ORDER BY p.situs_address, p.situs_pid
-           LIMIT ?`,
-          [rawGroup, candidateFetchCap],
-        );
-        if (rows.length === 0) {
-          const upperGroup = rawGroup.toUpperCase();
-          if (upperGroup !== rawGroup) {
-            rows = execRows(
-              db,
-              `SELECT ${PROPERTY_SELECT_COLUMNS}
-               FROM properties p
-               WHERE p.group_assign = ?
-               ORDER BY p.situs_address, p.situs_pid
-               LIMIT ?`,
-              [upperGroup, candidateFetchCap],
-            );
-          }
-        }
-        if (rows.length === 0) {
-          const token = rawTokens[0];
-          const likePattern = `%${token.replace(/[\\%_]/g, '\\$&')}%`;
-          rows = execRows(
-            db,
-            `SELECT ${PROPERTY_SELECT_COLUMNS}
-             FROM properties p
-             WHERE LOWER(COALESCE(p.group_assign, '')) LIKE ? ESCAPE '\\'
-             ORDER BY p.situs_address, p.situs_pid
-             LIMIT ?`,
-            [likePattern, candidateFetchCap],
-          );
-        }
-      } else if (ftsTokens.length > 0) {
+      if (ftsTokens.length > 0) {
         const matchExpr = buildFtsMatchExpression(ftsTokens, activeFields);
         rows = execRows(
           db,

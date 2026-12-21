@@ -75,7 +75,7 @@ records:
 | 3101 Manor Road | AUS-1005 | Manor Road Homes | Manor Road Homes LLC |
 | 900 West 12th Street | AUS-1006 | West Twelve Apartments | West Twelve Apartments LLC |
 
-Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`, group IDs such as `200` or `GROUP-200`, owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`. Use the search scope dropdown (`All fields`, `Address`, `Property ID`, `Group ID`, `Owner / Entity`) or search across all fields together.
+Try partial addresses such as `Cypress`, property IDs such as `AUS-1003`, owner names such as `Marigold`, and legal entities such as `Manor Road Homes LLC`. Search automatically checks all four kinds of values; there is no field selector.
 The query `2200` returns the three Oakwood fixture candidates.
 
 ## Building for Production
@@ -94,7 +94,7 @@ The GitHub Pages workflow builds a static frontend (`npm run build:pages`) with 
 
 1. In **Settings → Pages**, set the source to **GitHub Actions**.
 2. From the default branch, run the **GitHub Pages** workflow manually (or locally build a snapshot with `python3 scripts/build-sqlite-snapshot.py --input owners_data_total_supp.csv --output public/data/properties-compact.sqlite.gz`).
-3. Open the published site, run a search (by address, property ID, group ID, owner, or legal entity), and reload the `/results` URL before pointing any custom subdomain at GitHub Pages.
+3. Open the published site, run a search, and reload the `/results` URL before pointing any custom subdomain at GitHub Pages.
 
 Pull requests build the static site using a small fixture SQLite snapshot for validation without downloading the full 203 MB CSV or publishing the site.
 

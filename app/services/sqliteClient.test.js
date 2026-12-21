@@ -25,7 +25,7 @@ async function createTestRepository() {
     CREATE INDEX idx_properties_group ON properties(group_assign);
     CREATE VIRTUAL TABLE properties_fts USING fts4(
       content="properties",
-      situs_pid, group_assign, situs_address, owner_name, owner_name_scraped, corp_business_name,
+      situs_pid, situs_address, owner_name, owner_name_scraped, corp_business_name,
       tokenize=unicode61
     );
     INSERT INTO properties_fts(properties_fts) VALUES ('rebuild');
@@ -33,27 +33,15 @@ async function createTestRepository() {
   return createSqliteRepository(db);
 }
 
-test('queries compressed sqlite snapshot with FTS4, field scopes, Group ID search, and portfolio lookup', async () => {
+test('queries compressed sqlite snapshot with FTS4 unified search and landlord portfolio lookup', async () => {
   const repo = await createTestRepository();
 
   const oakwood = await repo.search('2200');
   assert.deepEqual(
-    oakwood.items.slice(0, 2).map((item) => item.propertyId),
+    oakwood.items.map((item) => item.propertyId),
     ['AUS-1002', 'AUS-1008'],
   );
   assert.equal(oakwood.items[0].searchMatch, 'Address');
-
-  const explicitNumericGroup = await repo.search('2200', { field: 'groupId' });
-  assert.equal(explicitNumericGroup.items[0].propertyId, 'MED-9001');
-  assert.equal(explicitNumericGroup.items[0].searchMatch, 'Exact group ID');
-
-  const singleCharGroup = await repo.search('1', { field: 'groupId' });
-  assert.equal(singleCharGroup.items.length, 1);
-  assert.equal(singleCharGroup.items[0].groupId, '1');
-  assert.equal(singleCharGroup.items[0].searchMatch, 'Exact group ID');
-
-  const ownerScopeMiss = await repo.search('Oakwood', { field: 'owner' });
-  assert.equal(ownerScopeMiss.items[0].propertyId, 'AUS-1008');
 
   const crossField = await repo.search('2200 Marigold');
   assert.equal(crossField.items[0].propertyId, 'AUS-1002');

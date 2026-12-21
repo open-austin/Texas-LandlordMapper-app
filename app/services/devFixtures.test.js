@@ -35,15 +35,3 @@ test('finds related fixture properties sharing a landlord group ID', () => {
     ['2200 Oakwood Lane', '2200 Oakwood Terrace', '640 East Riverside Drive'],
   );
 });
-
-test('supports Group ID search and scoped search fields', () => {
-  const directGroup = searchDevFixtures('GROUP-200');
-  const numericGroup = searchDevFixtures('200', { field: 'groupId' });
-  const addressOnly = searchDevFixtures('Marigold', { field: 'address' });
-  const ownerOnly = searchDevFixtures('Marigold', { field: 'owner' });
-
-  assert.equal(directGroup.items[0].searchMatch, 'Exact group ID');
-  assert.equal(numericGroup.items.length, 3);
-  assert.equal(addressOnly.items.length, 0);
-  assert.equal(ownerOnly.items.length, 1);
-});
