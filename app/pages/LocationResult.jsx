@@ -54,19 +54,9 @@ function matchesYearFilter(year, yearFilter) {
   return true;
 }
 
-function matchesFieldFilter(searchMatch, matchFilter) {
-  if (matchFilter === 'all') return true;
-  const label = String(searchMatch || '');
-  if (matchFilter === 'address') return /address/i.test(label);
-  if (matchFilter === 'property-id') return /property id/i.test(label);
-  if (matchFilter === 'owner-entity') return /owner|legal entity/i.test(label);
-  if (matchFilter === 'group-id') return /group id/i.test(label);
-  return true;
-}
-
 function filterAndSortResults(
   items,
-  { yearFilter, minUnitsFilter, groupOnly, matchFilter, sortBy },
+  { yearFilter, minUnitsFilter, groupOnly, sortBy },
 ) {
   const minUnits =
     minUnitsFilter === 'any' ? 0 : Number.parseInt(minUnitsFilter, 10) || 0;
@@ -79,7 +69,6 @@ function filterAndSortResults(
     if (!matchesYearFilter(year, yearFilter)) return false;
     if (minUnits > 0 && (units === null || units < minUnits)) return false;
     if (groupOnly && !groupId) return false;
-    if (!matchesFieldFilter(item.searchMatch, matchFilter)) return false;
     return true;
   });
 
@@ -121,7 +110,7 @@ export default function LocationResult() {
     offset: 0,
     hasMore: false,
   });
-  const [expandedSection, setExpandedSection] = useState(null);
+  const [resultView, setResultView] = useState('all');
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [inspectedProperty, setInspectedProperty] = useState(null);
@@ -134,7 +123,6 @@ export default function LocationResult() {
   const [yearFilter, setYearFilter] = useState('all');
   const [minUnitsFilter, setMinUnitsFilter] = useState('any');
   const [groupOnly, setGroupOnly] = useState(false);
-  const [matchFilter, setMatchFilter] = useState('all');
   const [sortBy, setSortBy] = useState('relevance');
 
   const dataMode = getDataMode();
@@ -144,8 +132,7 @@ export default function LocationResult() {
     setYearFilter('all');
     setMinUnitsFilter('any');
     setGroupOnly(false);
-    setMatchFilter('all');
-    setExpandedSection(null);
+    setResultView('all');
     setSortBy('relevance');
   }, [query]);
 
@@ -422,7 +409,6 @@ export default function LocationResult() {
       yearFilter,
       minUnitsFilter,
       groupOnly,
-      matchFilter,
       sortBy,
     };
     const visibleTextResults = filterAndSortResults(results, filterOpts);
@@ -431,13 +417,12 @@ export default function LocationResult() {
       yearFilter !== 'all' ||
       minUnitsFilter !== 'any' ||
       groupOnly ||
-      matchFilter !== 'all' ||
       sortBy !== 'relevance';
 
-    const showSplitOverview =
-      hasBothCategories && matchFilter === 'all' && !expandedSection;
+    const showSplitOverview = hasBothCategories && resultView === 'all';
     const showGroupOnlyList =
-      matchFilter === 'group-id' || (results.length === 0 && groupSearchResults.length > 0);
+      resultView === 'group-id' ||
+      (results.length === 0 && groupSearchResults.length > 0);
     const activeList = showGroupOnlyList ? visibleGroupResults : visibleTextResults;
     const activePagination = showGroupOnlyList ? groupSearchPagination : pagination;
     const onActiveLoadMore = showGroupOnlyList ? handleLoadMoreGroup : handleLoadMore;
@@ -450,8 +435,6 @@ export default function LocationResult() {
       setYearFilter('all');
       setMinUnitsFilter('any');
       setGroupOnly(false);
-      setMatchFilter('all');
-      setExpandedSection(null);
       setSortBy('relevance');
     };
 
@@ -502,11 +485,14 @@ export default function LocationResult() {
       </button>
     );
 
-    const isOverviewNav = matchFilter === 'all' && !expandedSection;
+    const isOverviewNav =
+      resultView === 'all' && (hasBothCategories || (!results.length && !groupSearchResults.length));
     const isPropertiesNav =
-      expandedSection === 'properties' ||
-      ['address', 'property-id', 'owner-entity'].includes(matchFilter);
-    const isGroupNav = matchFilter === 'group-id';
+      resultView === 'properties' ||
+      (!hasBothCategories && results.length > 0 && resultView === 'all');
+    const isGroupNav =
+      resultView === 'group-id' ||
+      (!hasBothCategories && groupSearchResults.length > 0 && resultView === 'all');
 
     return (
       <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
@@ -555,10 +541,7 @@ export default function LocationResult() {
               <nav className="space-y-1 text-sm">
                 <button
                   type="button"
-                  onClick={() => {
-                    setMatchFilter('all');
-                    setExpandedSection(null);
-                  }}
+                  onClick={() => setResultView('all')}
                   className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
                     isOverviewNav
                       ? 'bg-blue-50 text-blue-700 font-semibold'
@@ -577,14 +560,14 @@ export default function LocationResult() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    if (isGroupNav) setMatchFilter('all');
-                    setExpandedSection('properties');
-                  }}
+                  disabled={results.length === 0}
+                  onClick={() => setResultView('properties')}
                   className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
                     isPropertiesNav
                       ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-gray-700 hover:bg-gray-100'
+                      : results.length === 0
+                        ? 'text-gray-400 cursor-not-allowed'
+                        : 'text-gray-700 hover:bg-gray-100'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2.5">
@@ -599,14 +582,14 @@ export default function LocationResult() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setExpandedSection(null);
-                    setMatchFilter('group-id');
-                  }}
+                  disabled={groupSearchResults.length === 0}
+                  onClick={() => setResultView('group-id')}
                   className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
                     isGroupNav
                       ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-gray-700 hover:bg-gray-100'
+                      : groupSearchResults.length === 0
+                        ? 'text-gray-400 cursor-not-allowed'
+                        : 'text-gray-700 hover:bg-gray-100'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2.5">
@@ -631,7 +614,7 @@ export default function LocationResult() {
                   </span>
                   <InfoPopover
                     label="Filter Scope"
-                    text="Controls filtering and sorting for the currently loaded search matches, including narrowing unified results by search criteria."
+                    text="Controls filtering and sorting for the currently loaded search matches."
                   />
                 </div>
                 {hasActiveFilters && (
@@ -646,30 +629,6 @@ export default function LocationResult() {
               </div>
 
               <div className="space-y-3 text-sm">
-                <div>
-                  <label
-                    htmlFor="filter-match"
-                    className="block text-xs font-medium text-gray-500 mb-1"
-                  >
-                    Search criteria
-                  </label>
-                  <select
-                    id="filter-match"
-                    value={matchFilter}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      setMatchFilter(next);
-                      if (next !== 'all') setExpandedSection(null);
-                    }}
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  >
-                    <option value="all">All fields</option>
-                    <option value="address">Address</option>
-                    <option value="property-id">Property ID</option>
-                    <option value="owner-entity">Owner / Legal entity</option>
-                    <option value="group-id">Landlord Group ID</option>
-                  </select>
-                </div>
 
                 <div>
                   <label
@@ -787,7 +746,7 @@ export default function LocationResult() {
                   {(visibleTextResults.length > 3 || pagination.hasMore) && (
                     <button
                       type="button"
-                      onClick={() => setExpandedSection('properties')}
+                      onClick={() => setResultView('properties')}
                       className="mt-3 w-full rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-200"
                     >
                       See all matching properties ({visibleTextResults.length}
@@ -819,7 +778,7 @@ export default function LocationResult() {
                   {(visibleGroupResults.length > 3 || groupSearchPagination.hasMore) && (
                     <button
                       type="button"
-                      onClick={() => setMatchFilter('group-id')}
+                      onClick={() => setResultView('group-id')}
                       className="mt-3 w-full rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-200"
                     >
                       See all Group {normalizedQuery} properties (
@@ -837,10 +796,7 @@ export default function LocationResult() {
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={() => {
-                    setExpandedSection(null);
-                    setMatchFilter('all');
-                  }}
+                  onClick={() => setResultView('all')}
                   className="inline-flex items-center text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline"
                 >
                   <ArrowLeft className="w-4 h-4 mr-1" /> Back to all search sections
