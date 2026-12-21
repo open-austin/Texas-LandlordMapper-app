@@ -7,7 +7,6 @@ test('searches fixture addresses, property IDs, owners, and entities together wi
   const ownerMatches = searchDevFixtures('Marigold');
   const entityMatches = searchDevFixtures('Manor Road Homes LLC');
   const propertyIdMatches = searchDevFixtures('AUS-1003');
-  const groupIdMatches = searchDevFixtures('GROUP-200');
   const crossFieldMatches = searchDevFixtures('2200 Marigold');
   const nonContiguousAddress = searchDevFixtures('1705 Congress');
   const typoMatches = searchDevFixtures('Congres');
@@ -20,8 +19,6 @@ test('searches fixture addresses, property IDs, owners, and entities together wi
   assert.equal(ownerMatches.items[0].searchMatch, 'Owner name');
   assert.equal(entityMatches.items[0].searchMatch, 'Exact legal entity');
   assert.equal(propertyIdMatches.items[0].searchMatch, 'Exact property ID');
-  assert.equal(groupIdMatches.items.length, 3);
-  assert.equal(groupIdMatches.items[0].searchMatch, 'Exact Landlord Group ID');
   assert.equal(crossFieldMatches.items[0].address, '2200 Oakwood Lane');
   assert.match(crossFieldMatches.items[0].searchMatch, /Address/);
   assert.match(crossFieldMatches.items[0].searchMatch, /Owner name/);

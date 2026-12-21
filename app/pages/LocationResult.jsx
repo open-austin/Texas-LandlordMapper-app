@@ -115,6 +115,13 @@ export default function LocationResult() {
 
   const [results, setResults] = useState([]);
   const [pagination, setPagination] = useState({ limit: 25, offset: 0, hasMore: false });
+  const [groupSearchResults, setGroupSearchResults] = useState([]);
+  const [groupSearchPagination, setGroupSearchPagination] = useState({
+    limit: 25,
+    offset: 0,
+    hasMore: false,
+  });
+  const [expandedSection, setExpandedSection] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [inspectedProperty, setInspectedProperty] = useState(null);
@@ -138,6 +145,7 @@ export default function LocationResult() {
     setMinUnitsFilter('any');
     setGroupOnly(false);
     setMatchFilter('all');
+    setExpandedSection(null);
     setSortBy('relevance');
   }, [query]);
 
@@ -150,8 +158,10 @@ export default function LocationResult() {
       if (!normalizedQuery || (normalizedQuery.length < 3 && !/^\d+$/.test(normalizedQuery))) {
         setLoading(false);
         setResults([]);
+        setGroupSearchResults([]);
         setInspectedProperty(null);
         setPagination({ limit: 25, offset: 0, hasMore: false });
+        setGroupSearchPagination({ limit: 25, offset: 0, hasMore: false });
         setError('invalid-query');
         return;
       }
@@ -161,23 +171,63 @@ export default function LocationResult() {
       setInspectedProperty(null);
 
       try {
-        const searchResponse = await searchProperties(query, {
-          signal: controller.signal,
-          limit: 25,
-          offset: 0,
-        });
+        const singleToken = !/\s/.test(normalizedQuery);
+        const textPromise =
+          normalizedQuery.length >= 3
+            ? searchProperties(normalizedQuery, {
+                signal: controller.signal,
+                limit: 25,
+                offset: 0,
+              })
+            : Promise.resolve({ items: [], pagination: { limit: 25, offset: 0, hasMore: false } });
+        const groupPromise = singleToken
+          ? getPropertiesByGroup(normalizedQuery, {
+              signal: controller.signal,
+              limit: 25,
+              offset: 0,
+            }).catch((groupErr) => {
+              if (groupErr?.name === 'AbortError') throw groupErr;
+              return { items: [], pagination: { limit: 25, offset: 0, hasMore: false } };
+            })
+          : Promise.resolve({ items: [], pagination: { limit: 25, offset: 0, hasMore: false } });
+
+        const [searchResponse, groupResponse] = await Promise.all([
+          textPromise,
+          groupPromise,
+        ]);
+
         const matchedResults = searchResponse?.items || [];
+        const matchedGroupResults = (groupResponse?.items || []).map((item) => ({
+          ...item,
+          searchMatch: item.searchMatch || 'Exact Landlord Group ID',
+        }));
+
         setResults(matchedResults);
         setPagination(
           searchResponse?.pagination || { limit: 25, offset: 0, hasMore: false },
         );
-        setSelectedIndex(matchedResults.length === 1 ? 0 : null);
-        setError(matchedResults.length ? null : 'not-found');
+        setGroupSearchResults(matchedGroupResults);
+        setGroupSearchPagination(
+          groupResponse?.pagination || { limit: 25, offset: 0, hasMore: false },
+        );
+
+        const totalMatched = matchedResults.length + matchedGroupResults.length;
+        if (matchedResults.length === 1 && matchedGroupResults.length === 0) {
+          setSelectedIndex(0);
+        } else if (matchedResults.length === 0 && matchedGroupResults.length === 1) {
+          setSelectedIndex(null);
+          setInspectedProperty(matchedGroupResults[0]);
+        } else {
+          setSelectedIndex(null);
+        }
+        setError(totalMatched ? null : 'not-found');
       } catch (requestError) {
         if (requestError.name === 'AbortError') return;
         console.error('Property search failed:', requestError);
         setResults([]);
+        setGroupSearchResults([]);
         setPagination({ limit: 25, offset: 0, hasMore: false });
+        setGroupSearchPagination({ limit: 25, offset: 0, hasMore: false });
         setError('unavailable');
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -279,6 +329,36 @@ export default function LocationResult() {
     }
   };
 
+  const handleLoadMoreGroup = async () => {
+    const normalizedQuery = query?.trim();
+    if (!normalizedQuery || loadingMore || !groupSearchPagination.hasMore) return;
+    setLoadingMore(true);
+
+    try {
+      const nextOffset = groupSearchPagination.offset + groupSearchPagination.limit;
+      const groupResponse = await getPropertiesByGroup(normalizedQuery, {
+        limit: groupSearchPagination.limit,
+        offset: nextOffset,
+      });
+      const nextItems = (groupResponse?.items || []).map((item) => ({
+        ...item,
+        searchMatch: item.searchMatch || 'Exact Landlord Group ID',
+      }));
+      setGroupSearchResults((previous) => [...previous, ...nextItems]);
+      setGroupSearchPagination(
+        groupResponse?.pagination || {
+          limit: groupSearchPagination.limit,
+          offset: nextOffset,
+          hasMore: false,
+        },
+      );
+    } catch (requestError) {
+      console.error('Loading additional group matches failed:', requestError);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-gray-500 p-4">
@@ -288,7 +368,7 @@ export default function LocationResult() {
     );
   }
 
-  if (error || !results.length) {
+  if (error || (!results.length && !groupSearchResults.length)) {
     const errorContent = {
       'invalid-query': {
         title: 'Enter at least 3 characters (or a numeric Group ID)',
@@ -335,20 +415,92 @@ export default function LocationResult() {
     );
   }
 
-  if (results.length > 1 && !activeProperty) {
+  if (!activeProperty) {
+    const normalizedQuery = query?.trim() || '';
+    const hasBothCategories = results.length > 0 && groupSearchResults.length > 0;
+    const filterOpts = {
+      yearFilter,
+      minUnitsFilter,
+      groupOnly,
+      matchFilter,
+      sortBy,
+    };
+    const visibleTextResults = filterAndSortResults(results, filterOpts);
+    const visibleGroupResults = filterAndSortResults(groupSearchResults, filterOpts);
     const hasActiveFilters =
       yearFilter !== 'all' ||
       minUnitsFilter !== 'any' ||
       groupOnly ||
       matchFilter !== 'all' ||
       sortBy !== 'relevance';
-    const visibleResults = filterAndSortResults(results, {
-      yearFilter,
-      minUnitsFilter,
-      groupOnly,
-      matchFilter,
-      sortBy,
-    });
+
+    const showSplitOverview =
+      hasBothCategories && matchFilter === 'all' && !expandedSection;
+    const showGroupOnlyList =
+      matchFilter === 'group-id' || (results.length === 0 && groupSearchResults.length > 0);
+    const activeList = showGroupOnlyList ? visibleGroupResults : visibleTextResults;
+    const activePagination = showGroupOnlyList ? groupSearchPagination : pagination;
+    const onActiveLoadMore = showGroupOnlyList ? handleLoadMoreGroup : handleLoadMore;
+
+    const totalLoaded = results.length + groupSearchResults.length;
+    const totalVisible = visibleTextResults.length + visibleGroupResults.length;
+    const anyHasMore = pagination.hasMore || groupSearchPagination.hasMore;
+
+    const resetAllFilters = () => {
+      setYearFilter('all');
+      setMinUnitsFilter('any');
+      setGroupOnly(false);
+      setMatchFilter('all');
+      setExpandedSection(null);
+      setSortBy('relevance');
+    };
+
+    const renderResultCard = (result, keyPrefix) => (
+      <button
+        key={`${keyPrefix}-${result.propertyId || result.address}`}
+        type="button"
+        onClick={() => {
+          setSelectedIndex(null);
+          setInspectedProperty(result);
+        }}
+        className="w-full rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-400 hover:bg-blue-50"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div>
+            <div className="font-semibold text-gray-900">{result.address}</div>
+            <div className="mt-1 text-sm text-gray-600">
+              Property ID: <span className="font-medium">{result.propertyId}</span> ·
+              Owner: <span className="font-medium">{result.ownership.owner}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              {result.searchMatch && (
+                <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700 border border-blue-200">
+                  Best match: {result.searchMatch}
+                </span>
+              )}
+              {result.conditions.yearBuilt !== 'N/A' && (
+                <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
+                  Built {result.conditions.yearBuilt}
+                </span>
+              )}
+              {result.conditions.units !== 'N/A' && (
+                <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
+                  {result.conditions.units} est. units
+                </span>
+              )}
+              {(result.groupId || result.ownership.groupId) && (
+                <span className="rounded bg-purple-50 px-2 py-0.5 text-purple-700 border border-purple-200">
+                  Group {result.groupId || result.ownership.groupId}
+                </span>
+              )}
+            </div>
+          </div>
+          <span className="whitespace-nowrap text-sm font-semibold text-blue-700">
+            View property
+          </span>
+        </div>
+      </button>
+    );
 
     return (
       <div className="w-full max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
@@ -375,11 +527,13 @@ export default function LocationResult() {
             </p>
             <h1 className="mt-1 text-2xl font-bold text-gray-900">
               {hasActiveFilters
-                ? `${visibleResults.length} of ${results.length} loaded matches`
-                : `${results.length} potential matches${pagination.hasMore ? '+' : ''}`}
+                ? `${totalVisible} of ${totalLoaded} loaded matches`
+                : `${totalLoaded} potential matches${anyHasMore ? '+' : ''}`}
             </h1>
             <p className="mt-1 text-sm text-gray-600">
-              Choose the property that matches your query, "{query}".
+              {showSplitOverview
+                ? `Matches for "${normalizedQuery}" across property records and Landlord Group ID.`
+                : `Choose the property that matches your query, "${normalizedQuery}".`}
             </p>
           </div>
         </div>
@@ -399,13 +553,7 @@ export default function LocationResult() {
             {hasActiveFilters && (
               <button
                 type="button"
-                onClick={() => {
-                  setYearFilter('all');
-                  setMinUnitsFilter('any');
-                  setGroupOnly(false);
-                  setMatchFilter('all');
-                  setSortBy('relevance');
-                }}
+                onClick={resetAllFilters}
                 className="text-xs font-medium text-blue-600 hover:underline"
               >
                 Reset filters
@@ -509,96 +657,146 @@ export default function LocationResult() {
           </div>
         </div>
 
-        {visibleResults.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
-            <p className="font-medium text-gray-800">
-              No loaded matches fit the selected filters.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setYearFilter('all');
-                setMinUnitsFilter('any');
-                setGroupOnly(false);
-                setMatchFilter('all');
-                setSortBy('relevance');
-              }}
-              className="mt-3 text-sm font-semibold text-blue-600 hover:underline"
-            >
-              Reset filters
-            </button>
-          </div>
+        {showSplitOverview ? (
+          totalVisible === 0 ? (
+            <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+              <p className="font-medium text-gray-800">
+                No loaded matches fit the selected filters.
+              </p>
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="mt-3 text-sm font-semibold text-blue-600 hover:underline"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {visibleTextResults.length > 0 && (
+                <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h2 className="text-base font-bold text-gray-900">
+                        Properties by Address, Owner, or ID
+                      </h2>
+                      <p className="text-xs text-gray-500">
+                        {visibleTextResults.length}
+                        {pagination.hasMore ? '+' : ''} matching properties
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3">
+                    {visibleTextResults
+                      .slice(0, 3)
+                      .map((result) => renderResultCard(result, 'prop-preview'))}
+                  </div>
+                  {(visibleTextResults.length > 3 || pagination.hasMore) && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedSection('properties')}
+                      className="mt-3 w-full rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-200"
+                    >
+                      See all matching properties ({visibleTextResults.length}
+                      {pagination.hasMore ? '+' : ''})
+                    </button>
+                  )}
+                </section>
+              )}
+
+              {visibleGroupResults.length > 0 && (
+                <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h2 className="text-base font-bold text-gray-900">
+                        Landlord Group {normalizedQuery}
+                      </h2>
+                      <p className="text-xs text-gray-500">
+                        {visibleGroupResults.length}
+                        {groupSearchPagination.hasMore ? '+' : ''} properties sharing
+                        Group ID {normalizedQuery}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3">
+                    {visibleGroupResults
+                      .slice(0, 3)
+                      .map((result) => renderResultCard(result, 'group-preview'))}
+                  </div>
+                  {(visibleGroupResults.length > 3 || groupSearchPagination.hasMore) && (
+                    <button
+                      type="button"
+                      onClick={() => setMatchFilter('group-id')}
+                      className="mt-3 w-full rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-200"
+                    >
+                      See all Group {normalizedQuery} properties (
+                      {visibleGroupResults.length}
+                      {groupSearchPagination.hasMore ? '+' : ''})
+                    </button>
+                  )}
+                </section>
+              )}
+            </div>
+          )
         ) : (
-          <div className="grid gap-3">
-            {visibleResults.map((result) => {
-              const originalIndex = results.indexOf(result);
-              return (
+          <>
+            {hasBothCategories && (
+              <div className="mb-3 flex items-center justify-between">
                 <button
-                  key={result.propertyId || result.address}
                   type="button"
                   onClick={() => {
-                    setInspectedProperty(null);
-                    setSelectedIndex(originalIndex);
+                    setExpandedSection(null);
+                    setMatchFilter('all');
                   }}
-                  className="rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-400 hover:bg-blue-50"
+                  className="inline-flex items-center text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-gray-900">
-                        {result.address}
-                      </div>
-                      <div className="mt-1 text-sm text-gray-600">
-                        Property ID:{' '}
-                        <span className="font-medium">{result.propertyId}</span> ·
-                        Owner:{' '}
-                        <span className="font-medium">
-                          {result.ownership.owner}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                        {result.searchMatch && (
-                          <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700 border border-blue-200">
-                            Best match: {result.searchMatch}
-                          </span>
-                        )}
-                        {result.conditions.yearBuilt !== 'N/A' && (
-                          <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
-                            Built {result.conditions.yearBuilt}
-                          </span>
-                        )}
-                        {result.conditions.units !== 'N/A' && (
-                          <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
-                            {result.conditions.units} est. units
-                          </span>
-                        )}
-                        {(result.groupId || result.ownership.groupId) && (
-                          <span className="rounded bg-purple-50 px-2 py-0.5 text-purple-700 border border-purple-200">
-                            Group {result.groupId || result.ownership.groupId}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <span className="whitespace-nowrap text-sm font-semibold text-blue-700">
-                      View property
-                    </span>
-                  </div>
+                  <ArrowLeft className="w-4 h-4 mr-1" /> Back to all search sections
                 </button>
-              );
-            })}
-          </div>
-        )}
+                <span className="text-xs font-medium text-gray-500">
+                  {showGroupOnlyList
+                    ? `Landlord Group ${normalizedQuery}`
+                    : 'Property matches'}
+                </span>
+              </div>
+            )}
 
-        {pagination.hasMore && (
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              disabled={loadingMore}
-              className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"
-            >
-              {loadingMore ? 'Loading more matches...' : 'Load more matches'}
-            </button>
-          </div>
+            {activeList.length === 0 ? (
+              <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+                <p className="font-medium text-gray-800">
+                  No loaded matches fit the selected filters.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="mt-3 text-sm font-semibold text-blue-600 hover:underline"
+                >
+                  Reset filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                {activeList.map((result) =>
+                  renderResultCard(
+                    result,
+                    showGroupOnlyList ? 'group-full' : 'prop-full',
+                  ),
+                )}
+              </div>
+            )}
+
+            {activePagination.hasMore && (
+              <div className="mt-6 text-center">
+                <button
+                  type="button"
+                  onClick={onActiveLoadMore}
+                  disabled={loadingMore}
+                  className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"
+                >
+                  {loadingMore ? 'Loading more matches...' : 'Load more matches'}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -617,7 +815,7 @@ export default function LocationResult() {
     <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
-          {results.length > 1 && (
+          {results.length + groupSearchResults.length > 1 && (
             <button
               type="button"
               onClick={() => {
@@ -626,8 +824,8 @@ export default function LocationResult() {
               }}
               className="flex items-center text-blue-700 hover:text-blue-800 transition font-medium"
             >
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to {results.length}{' '}
-              matches
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to{' '}
+              {results.length + groupSearchResults.length} matches
             </button>
           )}
           <button
