@@ -413,13 +413,13 @@ export default function LocationResult() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
             <div>
               <label
                 htmlFor="filter-match"
                 className="block text-xs font-medium text-gray-500 mb-1"
               >
-                Matched in
+                Search criteria
               </label>
               <select
                 id="filter-match"
@@ -494,18 +494,18 @@ export default function LocationResult() {
                 <option value="units-desc">Est. units (high to low)</option>
               </select>
             </div>
+          </div>
 
-            <div className="flex items-end pb-1.5">
-              <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={groupOnly}
-                  onChange={(event) => setGroupOnly(event.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span>Has landlord group ID</span>
-              </label>
-            </div>
+          <div className="mt-3 pt-3 border-t border-gray-100 flex items-center">
+            <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={groupOnly}
+                onChange={(event) => setGroupOnly(event.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span>Has landlord group ID</span>
+            </label>
           </div>
         </div>
 
