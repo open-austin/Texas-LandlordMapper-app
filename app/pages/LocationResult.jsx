@@ -502,15 +502,40 @@ export default function LocationResult() {
       </button>
     );
 
+    const isOverviewNav = matchFilter === 'all' && !expandedSection;
+    const isPropertiesNav =
+      expandedSection === 'properties' ||
+      ['address', 'property-id', 'owner-entity'].includes(matchFilter);
+    const isGroupNav = matchFilter === 'group-id';
+
     return (
-      <div className="w-full max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
-        <div className="mb-6 space-y-3">
+      <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
+        <div className="mb-4">
           <button
             onClick={() => navigate('/')}
             className="flex items-center text-sm text-gray-500 hover:text-blue-600 transition font-medium"
           >
             <ArrowLeft className="w-4 h-4 mr-1.5" /> Home
           </button>
+        </div>
+
+        <div className="mb-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Search results
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-gray-900">
+            {hasActiveFilters
+              ? `${totalVisible} of ${totalLoaded} loaded matches`
+              : `${totalLoaded} potential matches${anyHasMore ? '+' : ''}`}
+          </h1>
+          <p className="mt-1 text-sm text-gray-600">
+            {showSplitOverview
+              ? `Matches for "${normalizedQuery}" across property records and Landlord Group ID.`
+              : `Choose the property that matches your query, "${normalizedQuery}".`}
+          </p>
+        </div>
+
+        <div className="mb-6">
           <SearchBar initialValue={query || ''} compact />
         </div>
 
@@ -520,142 +545,210 @@ export default function LocationResult() {
           </div>
         )}
 
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-              Search results
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-gray-900">
-              {hasActiveFilters
-                ? `${totalVisible} of ${totalLoaded} loaded matches`
-                : `${totalLoaded} potential matches${anyHasMore ? '+' : ''}`}
-            </h1>
-            <p className="mt-1 text-sm text-gray-600">
-              {showSplitOverview
-                ? `Matches for "${normalizedQuery}" across property records and Landlord Group ID.`
-                : `Choose the property that matches your query, "${normalizedQuery}".`}
-            </p>
-          </div>
-        </div>
-
-        {/* First-pass filter & sort controls */}
-        <div className="mb-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">
-                Filter &amp; Sort Results
-              </span>
-              <InfoPopover
-                label="Filter Scope"
-                text="Controls filtering and sorting for the currently loaded search matches, including narrowing unified results by matched field."
-              />
-            </div>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="text-xs font-medium text-blue-600 hover:underline"
-              >
-                Reset filters
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+        <div className="lg:grid lg:grid-cols-[270px_1fr] lg:items-start lg:gap-6 space-y-6 lg:space-y-0">
+          {/* Left sidebar: result categories + post-search filters */}
+          <aside className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:sticky lg:top-6">
             <div>
-              <label
-                htmlFor="filter-match"
-                className="block text-xs font-medium text-gray-500 mb-1"
-              >
-                Search criteria
-              </label>
-              <select
-                id="filter-match"
-                value={matchFilter}
-                onChange={(event) => setMatchFilter(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              >
-                <option value="all">All fields</option>
-                <option value="address">Address</option>
-                <option value="property-id">Property ID</option>
-                <option value="owner-entity">Owner / Legal entity</option>
-                <option value="group-id">Landlord Group ID</option>
-              </select>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                Result Types
+              </h2>
+              <nav className="space-y-1 text-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMatchFilter('all');
+                    setExpandedSection(null);
+                  }}
+                  className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                    isOverviewNav
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <FileText className="w-4 h-4" />
+                    <span>All matches</span>
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {totalLoaded}
+                    {anyHasMore ? '+' : ''}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isGroupNav) setMatchFilter('all');
+                    setExpandedSection('properties');
+                  }}
+                  className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                    isPropertiesNav
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Building2 className="w-4 h-4" />
+                    <span>Properties</span>
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {results.length}
+                    {pagination.hasMore ? '+' : ''}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpandedSection(null);
+                    setMatchFilter('group-id');
+                  }}
+                  className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                    isGroupNav
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Users className="w-4 h-4" />
+                    <span>Landlord Group ID</span>
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {groupSearchResults.length}
+                    {groupSearchPagination.hasMore ? '+' : ''}
+                  </span>
+                </button>
+              </nav>
             </div>
-            <div>
-              <label
-                htmlFor="filter-year"
-                className="block text-xs font-medium text-gray-500 mb-1"
-              >
-                Year built
-              </label>
-              <select
-                id="filter-year"
-                value={yearFilter}
-                onChange={(event) => setYearFilter(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              >
-                <option value="all">All years</option>
-                <option value="pre-1970">Before 1970</option>
-                <option value="1970-1989">1970–1989</option>
-                <option value="1990-2009">1990–2009</option>
-                <option value="2010-plus">2010 or newer</option>
-              </select>
-            </div>
+
+            <div className="my-4 border-t border-gray-100" />
 
             <div>
-              <label
-                htmlFor="filter-units"
-                className="block text-xs font-medium text-gray-500 mb-1"
-              >
-                Est. units
-              </label>
-              <select
-                id="filter-units"
-                value={minUnitsFilter}
-                onChange={(event) => setMinUnitsFilter(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              >
-                <option value="any">Any size</option>
-                <option value="4">4+ est. units</option>
-                <option value="10">10+ est. units</option>
-                <option value="20">20+ est. units</option>
-              </select>
-            </div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+                    Filters
+                  </span>
+                  <InfoPopover
+                    label="Filter Scope"
+                    text="Controls filtering and sorting for the currently loaded search matches, including narrowing unified results by search criteria."
+                  />
+                </div>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="text-xs font-medium text-blue-600 hover:underline"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
 
-            <div>
-              <label
-                htmlFor="sort-results"
-                className="block text-xs font-medium text-gray-500 mb-1"
-              >
-                Sort by
-              </label>
-              <select
-                id="sort-results"
-                value={sortBy}
-                onChange={(event) => setSortBy(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              >
-                <option value="relevance">Best match</option>
-                <option value="year-asc">Year built (oldest)</option>
-                <option value="year-desc">Year built (newest)</option>
-                <option value="units-desc">Est. units (high to low)</option>
-              </select>
-            </div>
-          </div>
+              <div className="space-y-3 text-sm">
+                <div>
+                  <label
+                    htmlFor="filter-match"
+                    className="block text-xs font-medium text-gray-500 mb-1"
+                  >
+                    Search criteria
+                  </label>
+                  <select
+                    id="filter-match"
+                    value={matchFilter}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setMatchFilter(next);
+                      if (next !== 'all') setExpandedSection(null);
+                    }}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="all">All fields</option>
+                    <option value="address">Address</option>
+                    <option value="property-id">Property ID</option>
+                    <option value="owner-entity">Owner / Legal entity</option>
+                    <option value="group-id">Landlord Group ID</option>
+                  </select>
+                </div>
 
-          <div className="mt-3 pt-3 border-t border-gray-100 flex items-center">
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={groupOnly}
-                onChange={(event) => setGroupOnly(event.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span>Has landlord group ID</span>
-            </label>
-          </div>
-        </div>
+                <div>
+                  <label
+                    htmlFor="filter-year"
+                    className="block text-xs font-medium text-gray-500 mb-1"
+                  >
+                    Year built
+                  </label>
+                  <select
+                    id="filter-year"
+                    value={yearFilter}
+                    onChange={(event) => setYearFilter(event.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="all">All years</option>
+                    <option value="pre-1970">Before 1970</option>
+                    <option value="1970-1989">1970–1989</option>
+                    <option value="1990-2009">1990–2009</option>
+                    <option value="2010-plus">2010 or newer</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="filter-units"
+                    className="block text-xs font-medium text-gray-500 mb-1"
+                  >
+                    Est. units
+                  </label>
+                  <select
+                    id="filter-units"
+                    value={minUnitsFilter}
+                    onChange={(event) => setMinUnitsFilter(event.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="any">Any size</option>
+                    <option value="4">4+ est. units</option>
+                    <option value="10">10+ est. units</option>
+                    <option value="20">20+ est. units</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sort-results"
+                    className="block text-xs font-medium text-gray-500 mb-1"
+                  >
+                    Sort by
+                  </label>
+                  <select
+                    id="sort-results"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="relevance">Best match</option>
+                    <option value="year-asc">Year built (oldest)</option>
+                    <option value="year-desc">Year built (newest)</option>
+                    <option value="units-desc">Est. units (high to low)</option>
+                  </select>
+                </div>
+
+                <div className="pt-1">
+                  <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={groupOnly}
+                      onChange={(event) => setGroupOnly(event.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span>Has landlord group ID</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          {/* Main results column */}
+          <div className="min-w-0">
 
         {showSplitOverview ? (
           totalVisible === 0 ? (
@@ -798,6 +891,8 @@ export default function LocationResult() {
             )}
           </>
         )}
+          </div>
+        </div>
       </div>
     );
   }
