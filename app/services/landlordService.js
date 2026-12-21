@@ -16,8 +16,8 @@ function toPaginatedResult(response, limit, offset) {
 export function getDataMode() {
   const configured = import.meta.env.VITE_LANDLORD_MAPPER_DATA_MODE?.trim();
   if (configured) return configured;
-  if (import.meta.env.VITE_SQLITE_URL?.trim()) return 'sqlite';
-  return 'live';
+  if (import.meta.env.VITE_API_BASE_URL?.trim()) return 'live';
+  return 'sqlite';
 }
 
 export async function searchProperties(

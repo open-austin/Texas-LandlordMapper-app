@@ -8,6 +8,7 @@
     "dev": "react-router dev",
     "dev:fake": "VITE_LANDLORD_MAPPER_DATA_MODE=fake react-router dev",
     "dev:sqlite": "VITE_LANDLORD_MAPPER_DATA_MODE=sqlite react-router dev",
+    "snapshot:full": "python3 scripts/build-sqlite-snapshot.py --public --output public/data/properties-compact.sqlite.gz && cp node_modules/sql.js/dist/sql-wasm.wasm public/sql-wasm.wasm",
     "snapshot:sample": "python3 scripts/build-sqlite-snapshot.py --sample --output public/data/properties-compact.sqlite.gz && cp node_modules/sql.js/dist/sql-wasm.wasm public/sql-wasm.wasm",
     "start": "react-router-serve ./build/server/index.js",
     "test": "node --test app/services/*.test.js"

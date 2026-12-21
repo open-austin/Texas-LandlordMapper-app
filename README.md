@@ -42,20 +42,14 @@ The fake-data mode is for interface development only. It must not be enabled in 
 
 ### Development
 
-Copy the frontend environment file and start the frontend with HMR:
+Build the local compressed SQLite snapshot from the public GCS CSV export (`257,956` rows) and start the dev server:
 
 ```bash
-cp .env.example .env.local
+npm run snapshot:full
 npm run dev
 ```
 
-For the synthetic-data first pass, use the dedicated script:
-
-```bash
-npm run dev:fake
-```
-
-Your application will be available at `http://landlordmapper.localhost:5173`.
+Your application will be available at `http://landlordmapper.localhost:5173`. (For offline/synthetic UI-only checks without downloading the snapshot, `npm run dev:fake` uses `devFixtures.js`.)
 
 Per the 2026-12-20 team sync decision, the MVP removes the always-on Express/Cloud SQL backend server in favor of static GitHub Pages hosting consuming periodic compressed SQLite snapshots built from `owners_data_total_supp.csv`. The `landlordService.js` adapter still supports `VITE_API_BASE_URL` if an external API (`GET /health`, `GET /v1/properties/search`, `GET /v1/properties/group/:groupId`) is run later.
 

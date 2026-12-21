@@ -7,8 +7,12 @@ import argparse
 import csv
 import gzip
 from pathlib import Path
+import shutil
 import sqlite3
 import tempfile
+import urllib.request
+
+PUBLIC_CSV_URL = "https://storage.googleapis.com/landlord-mapper-public-data/owners_data_total_supp.csv"
 
 COLUMNS = [
     "situs_year",
@@ -211,16 +215,29 @@ def build_snapshot(rows, output_path: Path) -> int:
     return count
 
 
+def build_from_url(url: str, output_path: Path) -> int:
+    with tempfile.TemporaryDirectory() as tmpdir:
+        csv_path = Path(tmpdir) / "owners_data_total_supp.csv"
+        with urllib.request.urlopen(url) as response, csv_path.open("wb") as handle:
+            shutil.copyfileobj(response, handle)
+        return build_snapshot(iter_csv_rows(csv_path), output_path)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--input", type=Path, help="Path to owners_data_total_supp.csv")
+    group.add_argument("--public", action="store_true", help="Download the public GCS CSV snapshot into a temporary folder and build from it")
     group.add_argument("--sample", action="store_true", help="Build a small validation sample snapshot")
+    parser.add_argument("--url", default=PUBLIC_CSV_URL, help="Public CSV URL when using --public")
     parser.add_argument("--output", type=Path, required=True, help="Output .sqlite.gz path")
     args = parser.parse_args()
 
-    rows = iter_sample_rows() if args.sample else iter_csv_rows(args.input)
-    count = build_snapshot(rows, args.output)
+    if args.public:
+        count = build_from_url(args.url, args.output)
+    else:
+        rows = iter_sample_rows() if args.sample else iter_csv_rows(args.input)
+        count = build_snapshot(rows, args.output)
     print(f"Built {args.output} ({args.output.stat().st_size} bytes, {count} rows)")
     return 0
 

@@ -334,7 +334,10 @@ export async function getSqliteRepository() {
   cachedRepositoryPromise = (async () => {
     const baseUrl = import.meta.env.BASE_URL || '/';
     const [SQL, response] = await Promise.all([
-      initSqlJs({ locateFile: (file) => `${baseUrl}${file}` }),
+      initSqlJs({
+        locateFile: (file) =>
+          file.endsWith('.wasm') ? `${baseUrl}sql-wasm.wasm` : `${baseUrl}${file}`,
+      }),
       fetch(resolveSnapshotUrl()),
     ]);
 
