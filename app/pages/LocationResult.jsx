@@ -104,6 +104,13 @@ export default function LocationResult() {
 
   const [results, setResults] = useState([]);
   const [pagination, setPagination] = useState({ limit: 25, offset: 0, hasMore: false });
+  const [groupSearchResults, setGroupSearchResults] = useState([]);
+  const [groupSearchPagination, setGroupSearchPagination] = useState({
+    limit: 25,
+    offset: 0,
+    hasMore: false,
+  });
+  const [resultView, setResultView] = useState('all');
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [inspectedProperty, setInspectedProperty] = useState(null);
@@ -125,6 +132,7 @@ export default function LocationResult() {
     setYearFilter('all');
     setMinUnitsFilter('any');
     setGroupOnly(false);
+    setResultView('all');
     setSortBy('relevance');
   }, [query]);
 
@@ -134,11 +142,13 @@ export default function LocationResult() {
     async function fetchData() {
       const normalizedQuery = query?.trim();
 
-      if (!normalizedQuery || normalizedQuery.length < 3) {
+      if (!normalizedQuery || (normalizedQuery.length < 3 && !/^\d+$/.test(normalizedQuery))) {
         setLoading(false);
         setResults([]);
+        setGroupSearchResults([]);
         setInspectedProperty(null);
         setPagination({ limit: 25, offset: 0, hasMore: false });
+        setGroupSearchPagination({ limit: 25, offset: 0, hasMore: false });
         setError('invalid-query');
         return;
       }
@@ -148,23 +158,63 @@ export default function LocationResult() {
       setInspectedProperty(null);
 
       try {
-        const searchResponse = await searchProperties(query, {
-          signal: controller.signal,
-          limit: 25,
-          offset: 0,
-        });
+        const singleToken = !/\s/.test(normalizedQuery);
+        const textPromise =
+          normalizedQuery.length >= 3
+            ? searchProperties(normalizedQuery, {
+                signal: controller.signal,
+                limit: 25,
+                offset: 0,
+              })
+            : Promise.resolve({ items: [], pagination: { limit: 25, offset: 0, hasMore: false } });
+        const groupPromise = singleToken
+          ? getPropertiesByGroup(normalizedQuery, {
+              signal: controller.signal,
+              limit: 25,
+              offset: 0,
+            }).catch((groupErr) => {
+              if (groupErr?.name === 'AbortError') throw groupErr;
+              return { items: [], pagination: { limit: 25, offset: 0, hasMore: false } };
+            })
+          : Promise.resolve({ items: [], pagination: { limit: 25, offset: 0, hasMore: false } });
+
+        const [searchResponse, groupResponse] = await Promise.all([
+          textPromise,
+          groupPromise,
+        ]);
+
         const matchedResults = searchResponse?.items || [];
+        const matchedGroupResults = (groupResponse?.items || []).map((item) => ({
+          ...item,
+          searchMatch: item.searchMatch || 'Exact Landlord Group ID',
+        }));
+
         setResults(matchedResults);
         setPagination(
           searchResponse?.pagination || { limit: 25, offset: 0, hasMore: false },
         );
-        setSelectedIndex(matchedResults.length === 1 ? 0 : null);
-        setError(matchedResults.length ? null : 'not-found');
+        setGroupSearchResults(matchedGroupResults);
+        setGroupSearchPagination(
+          groupResponse?.pagination || { limit: 25, offset: 0, hasMore: false },
+        );
+
+        const totalMatched = matchedResults.length + matchedGroupResults.length;
+        if (matchedResults.length === 1 && matchedGroupResults.length === 0) {
+          setSelectedIndex(0);
+        } else if (matchedResults.length === 0 && matchedGroupResults.length === 1) {
+          setSelectedIndex(null);
+          setInspectedProperty(matchedGroupResults[0]);
+        } else {
+          setSelectedIndex(null);
+        }
+        setError(totalMatched ? null : 'not-found');
       } catch (requestError) {
         if (requestError.name === 'AbortError') return;
         console.error('Property search failed:', requestError);
         setResults([]);
+        setGroupSearchResults([]);
         setPagination({ limit: 25, offset: 0, hasMore: false });
+        setGroupSearchPagination({ limit: 25, offset: 0, hasMore: false });
         setError('unavailable');
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -266,6 +316,36 @@ export default function LocationResult() {
     }
   };
 
+  const handleLoadMoreGroup = async () => {
+    const normalizedQuery = query?.trim();
+    if (!normalizedQuery || loadingMore || !groupSearchPagination.hasMore) return;
+    setLoadingMore(true);
+
+    try {
+      const nextOffset = groupSearchPagination.offset + groupSearchPagination.limit;
+      const groupResponse = await getPropertiesByGroup(normalizedQuery, {
+        limit: groupSearchPagination.limit,
+        offset: nextOffset,
+      });
+      const nextItems = (groupResponse?.items || []).map((item) => ({
+        ...item,
+        searchMatch: item.searchMatch || 'Exact Landlord Group ID',
+      }));
+      setGroupSearchResults((previous) => [...previous, ...nextItems]);
+      setGroupSearchPagination(
+        groupResponse?.pagination || {
+          limit: groupSearchPagination.limit,
+          offset: nextOffset,
+          hasMore: false,
+        },
+      );
+    } catch (requestError) {
+      console.error('Loading additional group matches failed:', requestError);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-gray-500 p-4">
@@ -275,12 +355,12 @@ export default function LocationResult() {
     );
   }
 
-  if (error || !results.length) {
+  if (error || (!results.length && !groupSearchResults.length)) {
     const errorContent = {
       'invalid-query': {
-        title: 'Enter at least 3 characters',
+        title: 'Enter at least 3 characters (or a numeric Group ID)',
         message:
-          'Search using a street address, property ID, owner name, or legal entity.',
+          'Search using a street address, property ID, group ID, owner name, or legal entity.',
       },
       unavailable: {
         title:
@@ -322,28 +402,126 @@ export default function LocationResult() {
     );
   }
 
-  if (results.length > 1 && !activeProperty) {
+  if (!activeProperty) {
+    const normalizedQuery = query?.trim() || '';
+    const hasBothCategories = results.length > 0 && groupSearchResults.length > 0;
+    const filterOpts = {
+      yearFilter,
+      minUnitsFilter,
+      groupOnly,
+      sortBy,
+    };
+    const visibleTextResults = filterAndSortResults(results, filterOpts);
+    const visibleGroupResults = filterAndSortResults(groupSearchResults, filterOpts);
     const hasActiveFilters =
       yearFilter !== 'all' ||
       minUnitsFilter !== 'any' ||
       groupOnly ||
       sortBy !== 'relevance';
-    const visibleResults = filterAndSortResults(results, {
-      yearFilter,
-      minUnitsFilter,
-      groupOnly,
-      sortBy,
-    });
+
+    const showSplitOverview = hasBothCategories && resultView === 'all';
+    const showGroupOnlyList =
+      resultView === 'group-id' ||
+      (results.length === 0 && groupSearchResults.length > 0);
+    const activeList = showGroupOnlyList ? visibleGroupResults : visibleTextResults;
+    const activePagination = showGroupOnlyList ? groupSearchPagination : pagination;
+    const onActiveLoadMore = showGroupOnlyList ? handleLoadMoreGroup : handleLoadMore;
+
+    const totalLoaded = results.length + groupSearchResults.length;
+    const totalVisible = visibleTextResults.length + visibleGroupResults.length;
+    const anyHasMore = pagination.hasMore || groupSearchPagination.hasMore;
+
+    const resetAllFilters = () => {
+      setYearFilter('all');
+      setMinUnitsFilter('any');
+      setGroupOnly(false);
+      setSortBy('relevance');
+    };
+
+    const renderResultCard = (result, keyPrefix) => (
+      <button
+        key={`${keyPrefix}-${result.propertyId || result.address}`}
+        type="button"
+        onClick={() => {
+          setSelectedIndex(null);
+          setInspectedProperty(result);
+        }}
+        className="w-full rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-400 hover:bg-blue-50"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div>
+            <div className="font-semibold text-gray-900">{result.address}</div>
+            <div className="mt-1 text-sm text-gray-600">
+              Property ID: <span className="font-medium">{result.propertyId}</span> ·
+              Owner: <span className="font-medium">{result.ownership.owner}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              {result.searchMatch && (
+                <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700 border border-blue-200">
+                  Best match: {result.searchMatch}
+                </span>
+              )}
+              {result.conditions.yearBuilt !== 'N/A' && (
+                <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
+                  Built {result.conditions.yearBuilt}
+                </span>
+              )}
+              {result.conditions.units !== 'N/A' && (
+                <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
+                  {result.conditions.units} est. units
+                </span>
+              )}
+              {(result.groupId || result.ownership.groupId) && (
+                <span className="rounded bg-purple-50 px-2 py-0.5 text-purple-700 border border-purple-200">
+                  Group {result.groupId || result.ownership.groupId}
+                </span>
+              )}
+            </div>
+          </div>
+          <span className="whitespace-nowrap text-sm font-semibold text-blue-700">
+            View property
+          </span>
+        </div>
+      </button>
+    );
+
+    const isOverviewNav =
+      resultView === 'all' && (hasBothCategories || (!results.length && !groupSearchResults.length));
+    const isPropertiesNav =
+      resultView === 'properties' ||
+      (!hasBothCategories && results.length > 0 && resultView === 'all');
+    const isGroupNav =
+      resultView === 'group-id' ||
+      (!hasBothCategories && groupSearchResults.length > 0 && resultView === 'all');
 
     return (
-      <div className="w-full max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
-        <div className="mb-6 space-y-3">
+      <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
+        <div className="mb-4">
           <button
             onClick={() => navigate('/')}
             className="flex items-center text-sm text-gray-500 hover:text-blue-600 transition font-medium"
           >
             <ArrowLeft className="w-4 h-4 mr-1.5" /> Home
           </button>
+        </div>
+
+        <div className="mb-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Search results
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-gray-900">
+            {hasActiveFilters
+              ? `${totalVisible} of ${totalLoaded} loaded matches`
+              : `${totalLoaded} potential matches${anyHasMore ? '+' : ''}`}
+          </h1>
+          <p className="mt-1 text-sm text-gray-600">
+            {showSplitOverview
+              ? `Matches for "${normalizedQuery}" across property records and Landlord Group ID.`
+              : `Choose the property that matches your query, "${normalizedQuery}".`}
+          </p>
+        </div>
+
+        <div className="mb-6">
           <SearchBar initialValue={query || ''} compact />
         </div>
 
@@ -353,216 +531,324 @@ export default function LocationResult() {
           </div>
         )}
 
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-              Search results
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-gray-900">
-              {hasActiveFilters
-                ? `${visibleResults.length} of ${results.length} loaded matches`
-                : `${results.length} potential matches${pagination.hasMore ? '+' : ''}`}
-            </h1>
-            <p className="mt-1 text-sm text-gray-600">
-              Choose the property that matches your query, "{query}".
-            </p>
-          </div>
-        </div>
+        <div className="lg:grid lg:grid-cols-[270px_1fr] lg:items-start lg:gap-6 space-y-6 lg:space-y-0">
+          {/* Left sidebar: result categories + post-search filters */}
+          <aside className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:sticky lg:top-6">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                Result Types
+              </h2>
+              <nav className="space-y-1 text-sm">
+                <button
+                  type="button"
+                  onClick={() => setResultView('all')}
+                  className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                    isOverviewNav
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <FileText className="w-4 h-4" />
+                    <span>All matches</span>
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {totalLoaded}
+                    {anyHasMore ? '+' : ''}
+                  </span>
+                </button>
 
-        {/* First-pass filter & sort controls */}
-        <div className="mb-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">
-                Filter &amp; Sort Results
-              </span>
-              <InfoPopover
-                label="Filter Scope"
-                text="Controls filtering and sorting for the currently loaded search matches."
-              />
+                <button
+                  type="button"
+                  disabled={results.length === 0}
+                  onClick={() => setResultView('properties')}
+                  className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                    isPropertiesNav
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : results.length === 0
+                        ? 'text-gray-400 cursor-not-allowed'
+                        : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Building2 className="w-4 h-4" />
+                    <span>Properties</span>
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {results.length}
+                    {pagination.hasMore ? '+' : ''}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={groupSearchResults.length === 0}
+                  onClick={() => setResultView('group-id')}
+                  className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                    isGroupNav
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : groupSearchResults.length === 0
+                        ? 'text-gray-400 cursor-not-allowed'
+                        : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Users className="w-4 h-4" />
+                    <span>Landlord Group ID</span>
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {groupSearchResults.length}
+                    {groupSearchPagination.hasMore ? '+' : ''}
+                  </span>
+                </button>
+              </nav>
             </div>
-            {hasActiveFilters && (
+
+            <div className="my-4 border-t border-gray-100" />
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+                    Filters
+                  </span>
+                  <InfoPopover
+                    label="Filter Scope"
+                    text="Controls filtering and sorting for the currently loaded search matches."
+                  />
+                </div>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="text-xs font-medium text-blue-600 hover:underline"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-3 text-sm">
+
+                <div>
+                  <label
+                    htmlFor="filter-year"
+                    className="block text-xs font-medium text-gray-500 mb-1"
+                  >
+                    Year built
+                  </label>
+                  <select
+                    id="filter-year"
+                    value={yearFilter}
+                    onChange={(event) => setYearFilter(event.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="all">All years</option>
+                    <option value="pre-1970">Before 1970</option>
+                    <option value="1970-1989">1970–1989</option>
+                    <option value="1990-2009">1990–2009</option>
+                    <option value="2010-plus">2010 or newer</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="filter-units"
+                    className="block text-xs font-medium text-gray-500 mb-1"
+                  >
+                    Est. units
+                  </label>
+                  <select
+                    id="filter-units"
+                    value={minUnitsFilter}
+                    onChange={(event) => setMinUnitsFilter(event.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="any">Any size</option>
+                    <option value="4">4+ est. units</option>
+                    <option value="10">10+ est. units</option>
+                    <option value="20">20+ est. units</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sort-results"
+                    className="block text-xs font-medium text-gray-500 mb-1"
+                  >
+                    Sort by
+                  </label>
+                  <select
+                    id="sort-results"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="relevance">Best match</option>
+                    <option value="year-asc">Year built (oldest)</option>
+                    <option value="year-desc">Year built (newest)</option>
+                    <option value="units-desc">Est. units (high to low)</option>
+                  </select>
+                </div>
+
+                <div className="pt-1">
+                  <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={groupOnly}
+                      onChange={(event) => setGroupOnly(event.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span>Has landlord group ID</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          {/* Main results column */}
+          <div className="min-w-0">
+
+        {showSplitOverview ? (
+          totalVisible === 0 ? (
+            <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+              <p className="font-medium text-gray-800">
+                No loaded matches fit the selected filters.
+              </p>
               <button
                 type="button"
-                onClick={() => {
-                  setYearFilter('all');
-                  setMinUnitsFilter('any');
-                  setGroupOnly(false);
-                  setSortBy('relevance');
-                }}
-                className="text-xs font-medium text-blue-600 hover:underline"
+                onClick={resetAllFilters}
+                className="mt-3 text-sm font-semibold text-blue-600 hover:underline"
               >
                 Reset filters
               </button>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {visibleTextResults.length > 0 && (
+                <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h2 className="text-base font-bold text-gray-900">
+                        Properties by Address, Owner, or ID
+                      </h2>
+                      <p className="text-xs text-gray-500">
+                        {visibleTextResults.length}
+                        {pagination.hasMore ? '+' : ''} matching properties
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3">
+                    {visibleTextResults
+                      .slice(0, 3)
+                      .map((result) => renderResultCard(result, 'prop-preview'))}
+                  </div>
+                  {(visibleTextResults.length > 3 || pagination.hasMore) && (
+                    <button
+                      type="button"
+                      onClick={() => setResultView('properties')}
+                      className="mt-3 w-full rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-200"
+                    >
+                      See all matching properties ({visibleTextResults.length}
+                      {pagination.hasMore ? '+' : ''})
+                    </button>
+                  )}
+                </section>
+              )}
+
+              {visibleGroupResults.length > 0 && (
+                <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h2 className="text-base font-bold text-gray-900">
+                        Landlord Group {normalizedQuery}
+                      </h2>
+                      <p className="text-xs text-gray-500">
+                        {visibleGroupResults.length}
+                        {groupSearchPagination.hasMore ? '+' : ''} properties sharing
+                        Group ID {normalizedQuery}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3">
+                    {visibleGroupResults
+                      .slice(0, 3)
+                      .map((result) => renderResultCard(result, 'group-preview'))}
+                  </div>
+                  {(visibleGroupResults.length > 3 || groupSearchPagination.hasMore) && (
+                    <button
+                      type="button"
+                      onClick={() => setResultView('group-id')}
+                      className="mt-3 w-full rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-200"
+                    >
+                      See all Group {normalizedQuery} properties (
+                      {visibleGroupResults.length}
+                      {groupSearchPagination.hasMore ? '+' : ''})
+                    </button>
+                  )}
+                </section>
+              )}
+            </div>
+          )
+        ) : (
+          <>
+            {hasBothCategories && (
+              <div className="mb-3 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setResultView('all')}
+                  className="inline-flex items-center text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline"
+                >
+                  <ArrowLeft className="w-4 h-4 mr-1" /> Back to all search sections
+                </button>
+                <span className="text-xs font-medium text-gray-500">
+                  {showGroupOnlyList
+                    ? `Landlord Group ${normalizedQuery}`
+                    : 'Property matches'}
+                </span>
+              </div>
             )}
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-            <div>
-              <label
-                htmlFor="filter-year"
-                className="block text-xs font-medium text-gray-500 mb-1"
-              >
-                Year built
-              </label>
-              <select
-                id="filter-year"
-                value={yearFilter}
-                onChange={(event) => setYearFilter(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              >
-                <option value="all">All years</option>
-                <option value="pre-1970">Before 1970</option>
-                <option value="1970-1989">1970–1989</option>
-                <option value="1990-2009">1990–2009</option>
-                <option value="2010-plus">2010 or newer</option>
-              </select>
-            </div>
+            {activeList.length === 0 ? (
+              <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+                <p className="font-medium text-gray-800">
+                  No loaded matches fit the selected filters.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="mt-3 text-sm font-semibold text-blue-600 hover:underline"
+                >
+                  Reset filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                {activeList.map((result) =>
+                  renderResultCard(
+                    result,
+                    showGroupOnlyList ? 'group-full' : 'prop-full',
+                  ),
+                )}
+              </div>
+            )}
 
-            <div>
-              <label
-                htmlFor="filter-units"
-                className="block text-xs font-medium text-gray-500 mb-1"
-              >
-                Est. units
-              </label>
-              <select
-                id="filter-units"
-                value={minUnitsFilter}
-                onChange={(event) => setMinUnitsFilter(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              >
-                <option value="any">Any size</option>
-                <option value="4">4+ est. units</option>
-                <option value="10">10+ est. units</option>
-                <option value="20">20+ est. units</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="sort-results"
-                className="block text-xs font-medium text-gray-500 mb-1"
-              >
-                Sort by
-              </label>
-              <select
-                id="sort-results"
-                value={sortBy}
-                onChange={(event) => setSortBy(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              >
-                <option value="relevance">Best match</option>
-                <option value="year-asc">Year built (oldest)</option>
-                <option value="year-desc">Year built (newest)</option>
-                <option value="units-desc">Est. units (high to low)</option>
-              </select>
-            </div>
-
-            <div className="flex items-end pb-1.5">
-              <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={groupOnly}
-                  onChange={(event) => setGroupOnly(event.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span>Has landlord group ID</span>
-              </label>
-            </div>
+            {activePagination.hasMore && (
+              <div className="mt-6 text-center">
+                <button
+                  type="button"
+                  onClick={onActiveLoadMore}
+                  disabled={loadingMore}
+                  className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"
+                >
+                  {loadingMore ? 'Loading more matches...' : 'Load more matches'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
           </div>
         </div>
-
-        {visibleResults.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
-            <p className="font-medium text-gray-800">
-              No loaded matches fit the selected filters.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setYearFilter('all');
-                setMinUnitsFilter('any');
-                setGroupOnly(false);
-                setSortBy('relevance');
-              }}
-              className="mt-3 text-sm font-semibold text-blue-600 hover:underline"
-            >
-              Reset filters
-            </button>
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {visibleResults.map((result) => {
-              const originalIndex = results.indexOf(result);
-              return (
-                <button
-                  key={result.propertyId || result.address}
-                  type="button"
-                  onClick={() => {
-                    setInspectedProperty(null);
-                    setSelectedIndex(originalIndex);
-                  }}
-                  className="rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-400 hover:bg-blue-50"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-gray-900">
-                        {result.address}
-                      </div>
-                      <div className="mt-1 text-sm text-gray-600">
-                        Property ID:{' '}
-                        <span className="font-medium">{result.propertyId}</span> ·
-                        Owner:{' '}
-                        <span className="font-medium">
-                          {result.ownership.owner}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                        {result.searchMatch && (
-                          <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700 border border-blue-200">
-                            Best match: {result.searchMatch}
-                          </span>
-                        )}
-                        {result.conditions.yearBuilt !== 'N/A' && (
-                          <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
-                            Built {result.conditions.yearBuilt}
-                          </span>
-                        )}
-                        {result.conditions.units !== 'N/A' && (
-                          <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-700">
-                            {result.conditions.units} est. units
-                          </span>
-                        )}
-                        {(result.groupId || result.ownership.groupId) && (
-                          <span className="rounded bg-purple-50 px-2 py-0.5 text-purple-700 border border-purple-200">
-                            Group {result.groupId || result.ownership.groupId}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <span className="whitespace-nowrap text-sm font-semibold text-blue-700">
-                      View property
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {pagination.hasMore && (
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              disabled={loadingMore}
-              className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"
-            >
-              {loadingMore ? 'Loading more matches...' : 'Load more matches'}
-            </button>
-          </div>
-        )}
       </div>
     );
   }
@@ -580,7 +866,7 @@ export default function LocationResult() {
     <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
-          {results.length > 1 && (
+          {results.length + groupSearchResults.length > 1 && (
             <button
               type="button"
               onClick={() => {
@@ -589,8 +875,8 @@ export default function LocationResult() {
               }}
               className="flex items-center text-blue-700 hover:text-blue-800 transition font-medium"
             >
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to {results.length}{' '}
-              matches
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to{' '}
+              {results.length + groupSearchResults.length} matches
             </button>
           )}
           <button

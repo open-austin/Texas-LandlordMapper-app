@@ -15,8 +15,8 @@ export default function SearchBar({ initialValue = '', compact = false }) {
     event.preventDefault();
     const normalizedTerm = term.trim();
 
-    if (normalizedTerm.length < 3) {
-      setError('Enter at least 3 characters.');
+    if (normalizedTerm.length < 3 && !/^\d+$/.test(normalizedTerm)) {
+      setError('Enter at least 3 characters (or a numeric Group ID).');
       return;
     }
 
@@ -35,19 +35,18 @@ export default function SearchBar({ initialValue = '', compact = false }) {
     >
       <div className="relative flex-grow w-full">
         <label htmlFor="property-search" className="sr-only">
-          Search address, property ID, owner, or legal entity
+          Search address, property ID, group ID, owner, or legal entity
         </label>
         <input
           id="property-search"
           type="text"
-          placeholder="Search address, property ID, owner, or legal entity..."
+          placeholder="Search address, property ID, group ID, owner, or legal entity..."
           className={`w-full ${inputHeightClass} pl-11 pr-4 border-2 border-gray-200 rounded-xl shadow-sm focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none transition duration-200 bg-white`}
           value={term}
           onChange={(event) => {
             setTerm(event.target.value);
             if (error) setError('');
           }}
-          minLength={3}
           aria-describedby={error ? 'search-error' : undefined}
           required
         />

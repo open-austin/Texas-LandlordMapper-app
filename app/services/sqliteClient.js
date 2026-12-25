@@ -291,7 +291,7 @@ export function createSqliteRepository(db) {
         return { items: [], pagination: { limit: safeLimit, offset: safeOffset, hasMore: false } };
       }
 
-      const rows = execRows(
+      let rows = execRows(
         db,
         `SELECT ${PROPERTY_SELECT_COLUMNS}
          FROM properties p
@@ -300,6 +300,18 @@ export function createSqliteRepository(db) {
          LIMIT ? OFFSET ?`,
         [normalizedGroupId, safeLimit + 1, safeOffset],
       );
+
+      if (rows.length === 0 && /[a-z]/i.test(normalizedGroupId)) {
+        rows = execRows(
+          db,
+          `SELECT ${PROPERTY_SELECT_COLUMNS}
+           FROM properties p
+           WHERE LOWER(TRIM(p.group_assign)) = LOWER(?)
+           ORDER BY p.situs_address, p.situs_pid
+           LIMIT ? OFFSET ?`,
+          [normalizedGroupId, safeLimit + 1, safeOffset],
+        );
+      }
 
       const hasMore = rows.length > safeLimit;
       return {

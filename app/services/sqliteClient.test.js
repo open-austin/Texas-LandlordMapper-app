@@ -49,6 +49,9 @@ test('queries compressed sqlite snapshot with FTS4 unified search and landlord p
 
   const portfolio = await repo.findByGroup('GROUP-200');
   assert.equal(portfolio.items.length, 2);
+
+  const lowerPortfolio = await repo.findByGroup('group-200');
+  assert.equal(lowerPortfolio.items.length, 2);
 });
 
 test('decompresses gzip payloads transparently and passes raw SQLite bytes through unchanged', async () => {
